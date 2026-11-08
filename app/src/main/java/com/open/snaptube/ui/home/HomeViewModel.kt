@@ -27,7 +27,8 @@ data class HomeUiState(
     val container: String = CommandBuilder.VIDEO_CONTAINERS.first(),
     val engineReady: Boolean = RuntimeManager.initialized,
     val engineError: String? = null,
-    val queuedMessage: String? = null,
+    /** title of the last queued download; the screen renders it via resources */
+    val queuedTitle: String? = null,
 )
 
 class HomeViewModel(private val app: android.app.Application) : ViewModel() {
@@ -72,16 +73,16 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
         if (!shared.isNullOrBlank()) {
             appContainer.pendingSharedUrl = null
             val detected = CommandBuilder.detectType(shared)
-            _state.update { it.copy(url = shared, type = detected, queuedMessage = null) }
+            _state.update { it.copy(url = shared, type = detected, queuedTitle = null) }
             Log.i(TAG, "consumed shared url (${detected.name}): $shared")
         }
     }
 
     fun setUrl(value: String) {
-        _state.update { it.copy(url = value, queuedMessage = null) }
+        _state.update { it.copy(url = value, queuedTitle = null) }
     }
 
-    fun setType(value: DownloadType) = _state.update { it.copy(type = value, queuedMessage = null) }
+    fun setType(value: DownloadType) = _state.update { it.copy(type = value, queuedTitle = null) }
     fun setQuality(value: String) = _state.update { it.copy(quality = value) }
     fun setAudioFormat(value: String) = _state.update { it.copy(audioFormat = value) }
     fun setAudioBitrate(value: String) = _state.update { it.copy(audioBitrate = value) }
@@ -110,7 +111,7 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
                 bitrate = s.audioBitrate,
             )
             DownloadScheduler.enqueue(appContainer.appContext, id)
-            _state.update { it.copy(queuedMessage = "Queued: $title", url = "") }
+            _state.update { it.copy(queuedTitle = title, url = "") }
             Log.i(TAG, "queued download $id [$type] $url")
         }
     }

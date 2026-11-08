@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,12 +24,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.open.snaptube.R
+import com.open.snaptube.ui.components.PillSelector
+import com.open.snaptube.ui.components.PrimaryButton
+import com.open.snaptube.ui.theme.Spacing
 
 private const val INSTAGRAM_LOGIN_URL = "https://www.instagram.com/accounts/login/"
 private const val YOUTUBE_LOGIN_URL = "https://www.youtube.com/"
 
 /**
- * Asks for the site to log into (free text or a preset chip) and hands a normalized https URL
+ * Asks for the site to log into (free text or a preset pill) and hands a normalized https URL
  * to [onConfirm], which opens the login WebView.
  */
 @Composable
@@ -35,11 +40,18 @@ fun LoginUrlDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var rawUrl by rememberSaveable { mutableStateOf("") }
     var invalid by rememberSaveable { mutableStateOf(false) }
 
+    // a preset pill reads as selected while its URL sits in the field
+    val selectedPreset = when (rawUrl) {
+        INSTAGRAM_LOGIN_URL -> INSTAGRAM_LOGIN_URL
+        YOUTUBE_LOGIN_URL -> YOUTUBE_LOGIN_URL
+        else -> null
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.login_dialog_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 OutlinedTextField(
                     value = rawUrl,
                     onValueChange = {
@@ -55,31 +67,26 @@ fun LoginUrlDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(
-                        onClick = {
-                            rawUrl = INSTAGRAM_LOGIN_URL
-                            invalid = false
-                        },
-                        label = { Text(stringResource(R.string.login_preset_instagram)) },
-                    )
-                    AssistChip(
-                        onClick = {
-                            rawUrl = YOUTUBE_LOGIN_URL
-                            invalid = false
-                        },
-                        label = { Text(stringResource(R.string.login_preset_youtube)) },
-                    )
-                }
+                PillSelector(
+                    options = listOf(INSTAGRAM_LOGIN_URL, YOUTUBE_LOGIN_URL),
+                    selected = selectedPreset,
+                    onSelect = {
+                        rawUrl = it
+                        invalid = false
+                    },
+                    label = { presetLabel(it) },
+                    icon = { presetIcon(it) },
+                )
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val normalized = normalizeSiteUrl(rawUrl)
-                if (normalized == null) invalid = true else onConfirm(normalized)
-            }) {
-                Text(stringResource(R.string.login_dialog_open))
-            }
+            PrimaryButton(
+                text = stringResource(R.string.login_dialog_open),
+                onClick = {
+                    val normalized = normalizeSiteUrl(rawUrl)
+                    if (normalized == null) invalid = true else onConfirm(normalized)
+                },
+            )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
@@ -87,6 +94,18 @@ fun LoginUrlDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
             }
         },
     )
+}
+
+@Composable
+private fun presetLabel(url: String): String = when (url) {
+    INSTAGRAM_LOGIN_URL -> stringResource(R.string.login_preset_instagram)
+    YOUTUBE_LOGIN_URL -> stringResource(R.string.login_preset_youtube)
+    else -> url
+}
+
+private fun presetIcon(url: String) = when (url) {
+    INSTAGRAM_LOGIN_URL -> Icons.Filled.AlternateEmail
+    else -> Icons.Filled.SmartDisplay
 }
 
 /** Accepts "instagram.com" and full URLs; returns an https URL, or null when invalid. */

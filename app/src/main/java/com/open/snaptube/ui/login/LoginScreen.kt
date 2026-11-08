@@ -1,5 +1,6 @@
 package com.open.snaptube.ui.login
 
+import android.graphics.Color
 import android.net.Uri
 import android.util.Log
 import android.webkit.CookieManager
@@ -9,14 +10,16 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -27,10 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.open.snaptube.R
-import com.open.snaptube.ui.components.AppTopBar
+import com.open.snaptube.ui.components.PrimaryButton
+import com.open.snaptube.ui.components.ScreenHeader
+import com.open.snaptube.ui.theme.DepthTheme
+import com.open.snaptube.ui.theme.Spacing
 
 private const val TAG = "LoginScreen"
 
@@ -50,6 +57,7 @@ fun LoginScreen(
     var progress by remember { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var pendingUrl by remember { mutableStateOf<String?>(null) } // youtube: harvest after robots.txt reload
+    val dark = isSystemInDarkTheme()
 
     val harvest: (String) -> Unit = { pageUrl ->
         Log.i(TAG, "harvesting cookies for $pageUrl")
@@ -120,25 +128,42 @@ fun LoginScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(
+        ScreenHeader(
             title = Uri.parse(url).host ?: url,
             subtitle = stringResource(R.string.login_subtitle),
             onBack = onBack,
-            chip = {
-                TextButton(onClick = requestSave, enabled = !saving) {
-                    Text(stringResource(if (saving) R.string.login_saving else R.string.login_save_cookies))
-                }
-            },
         )
+        // thin accent progress line under the header while the page loads
         if (progress in 1..99) {
-            LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
+            Box(Modifier.padding(horizontal = Spacing.lg)) {
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = DepthTheme.colors.accent,
+                    trackColor = DepthTheme.colors.inset,
+                )
+            }
         }
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding(),
-        )
+        Box(Modifier.weight(1f)) {
+            AndroidView(
+                factory = { webView },
+                // match the page-area background to the theme so a dark session doesn't flash white
+                update = { view ->
+                    view.setBackgroundColor(if (dark) Color.parseColor("#15171F") else Color.WHITE)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // the one action of this screen, pinned where the thumb rests
+        Box(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md).navigationBarsPadding()) {
+            PrimaryButton(
+                text = stringResource(if (saving) R.string.login_saving else R.string.login_save_cookies),
+                onClick = requestSave,
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
