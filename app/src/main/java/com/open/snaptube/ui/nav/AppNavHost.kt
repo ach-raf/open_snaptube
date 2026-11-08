@@ -102,7 +102,12 @@ fun AppNavHost() {
         },
     ) { padding ->
         NavHost(navController = nav, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
-            composable<HomeRoute> { HomeScreen() }
+            composable<HomeRoute> {
+                HomeScreen(
+                    onOpenDownloads = { nav.navigateTab(DownloadsRoute) },
+                    onOpenAccounts = { nav.navigateTab(CookiesRoute) },
+                )
+            }
             composable<DownloadsRoute> { DownloadsScreen() }
             composable<CookiesRoute> {
                 val context = LocalContext.current

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import com.open.snaptube.data.local.DownloadItemEntity
 import com.open.snaptube.data.prefs.DownloadSettings
 import com.open.snaptube.download.CommandBuilder
 import com.open.snaptube.download.DownloadScheduler
@@ -18,9 +19,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -51,6 +55,11 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
+
+    /** Last 3 downloads for the onboarding Recent strip (Idle state only). */
+    val recent: StateFlow<List<DownloadItemEntity>> = appContainer.downloadsRepository.downloads
+        .map { it.take(3) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -92,6 +101,23 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             delay(250)
         }
         _state.update { it.copy(engineReady = true, engineError = null) }
+    }
+
+    /** Retry engine init from the Home status-dot sheet. */
+    fun retryEngine() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                RuntimeManager.init(app)
+            } catch (e: Exception) {
+                Log.w(TAG, "engine retry failed", e)
+            }
+            _state.update {
+                it.copy(
+                    engineReady = RuntimeManager.initialized,
+                    engineError = RuntimeManager.initError?.message,
+                )
+            }
+        }
     }
 
     fun setUrl(value: String) {
