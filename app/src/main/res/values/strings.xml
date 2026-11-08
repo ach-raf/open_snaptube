@@ -25,8 +25,22 @@
     <string name="image_hint">Downloads a single image from a direct image URL.</string>
     <string name="gallery_hint">Downloads every image/video of a post or gallery (Instagram album, etc.).</string>
 
-    <string name="cookies_hint">To download private posts, export a cookies.txt file with a browser extension (e.g. \"Get cookies.txt LOCALLY\") while logged into the site, then import it here.</string>
+    <string name="cookies_hint">To download private posts, export a cookies.txt file with a browser extension (e.g. \"Get cookies.txt LOCALLY\") while logged into the site and import it here, or log in to the site directly from this screen.</string>
     <string name="import_cookies">Import cookies.txt</string>
+
+    <!-- WebView cookie login -->
+    <string name="login_to_site">Log in to a site</string>
+    <string name="login_subtitle">Log in, then tap \"Save cookies\"</string>
+    <string name="login_dialog_title">Log in to a site</string>
+    <string name="login_dialog_hint">Site URL, e.g. instagram.com</string>
+    <string name="login_dialog_open">Open login page</string>
+    <string name="login_invalid_url">Enter a valid site URL</string>
+    <string name="login_preset_instagram">Instagram</string>
+    <string name="login_preset_youtube">YouTube</string>
+    <string name="login_save_cookies">Save cookies</string>
+    <string name="login_saving">Saving…</string>
+    <string name="login_saved_toast">Cookies saved</string>
+    <string name="login_no_cookies_toast">No cookies found — log in first</string>
 
     <string name="download_path">Download folder</string>
     <string name="default_video_quality">Video quality</string>

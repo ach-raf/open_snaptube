@@ -19,3 +19,7 @@ data object CookiesRoute
 
 @Serializable
 data object SettingsRoute
+
+/** Pushed sub-screen (no bottom bar): in-app cookie login WebView for [url]. */
+@Serializable
+data class LoginRoute(val url: String)

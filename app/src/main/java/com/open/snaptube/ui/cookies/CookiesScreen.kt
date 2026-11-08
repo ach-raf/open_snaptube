@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,9 +36,10 @@ import com.open.snaptube.R
 import com.open.snaptube.ui.components.AppTopBar
 
 @Composable
-fun CookiesScreen(viewModel: CookiesViewModel = viewModel(factory = CookiesViewModel.Factory)) {
+fun CookiesScreen(onOpenLogin: (String) -> Unit = {}, viewModel: CookiesViewModel = viewModel(factory = CookiesViewModel.Factory)) {
     val cookies by viewModel.cookies.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showLoginDialog by rememberSaveable { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -77,6 +81,9 @@ fun CookiesScreen(viewModel: CookiesViewModel = viewModel(factory = CookiesViewM
             Button(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
                 Text(stringResource(R.string.import_cookies))
             }
+            Button(onClick = { showLoginDialog = true }) {
+                Text(stringResource(R.string.login_to_site))
+            }
         }
 
         LazyColumn(
@@ -116,5 +123,15 @@ fun CookiesScreen(viewModel: CookiesViewModel = viewModel(factory = CookiesViewM
                 }
             }
         }
+    }
+
+    if (showLoginDialog) {
+        LoginUrlDialog(
+            onDismiss = { showLoginDialog = false },
+            onConfirm = { url ->
+                showLoginDialog = false
+                onOpenLogin(url)
+            },
+        )
     }
 }

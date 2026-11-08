@@ -50,6 +50,12 @@ interface CookieDao {
     @Query("SELECT * FROM cookies WHERE enabled = 1 ORDER BY id DESC")
     suspend fun getAllEnabled(): List<CookieItemEntity>
 
+    @Query("SELECT * FROM cookies WHERE url = :url LIMIT 1")
+    suspend fun getByUrl(url: String): CookieItemEntity?
+
+    @Query("UPDATE cookies SET content = :content, description = :description, enabled = :enabled WHERE id = :id")
+    suspend fun updateContent(id: Long, content: String, description: String, enabled: Boolean)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: CookieItemEntity): Long
 
