@@ -37,6 +37,8 @@ data class DownloadItemEntity(
     val progress: Int = -1,
     /** last reported human text from yt-dlp, e.g. "1.2MiB/s · 0:31 left" */
     val speedEta: String? = null,
+    /** total size label parsed from the yt-dlp progress line, e.g. "4.51MiB" */
+    val sizeLabel: String? = null,
     val createdAt: Long,
     val finishedAt: Long? = null,
 )

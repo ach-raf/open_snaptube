@@ -32,8 +32,8 @@ interface DownloadDao {
     @Query("UPDATE downloads SET status = :status, error = :error WHERE id = :id")
     suspend fun setStatus(id: Long, status: DownloadStatus, error: String? = null)
 
-    @Query("UPDATE downloads SET progress = :progress, speedEta = :speedEta WHERE id = :id")
-    suspend fun setProgress(id: Long, progress: Int, speedEta: String?)
+    @Query("UPDATE downloads SET progress = :progress, speedEta = :speedEta, sizeLabel = :sizeLabel WHERE id = :id")
+    suspend fun setProgress(id: Long, progress: Int, speedEta: String?, sizeLabel: String?)
 
     @Query("UPDATE downloads SET title = :title, thumbnailUrl = :thumb, uploader = :uploader, durationSec = :dur WHERE id = :id")
     suspend fun setMeta(id: Long, title: String, thumb: String?, uploader: String?, dur: Long?)

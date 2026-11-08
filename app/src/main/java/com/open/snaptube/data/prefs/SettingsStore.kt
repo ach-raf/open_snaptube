@@ -71,7 +71,7 @@ class SettingsStore(private val context: Context) {
 
     // ---- appearance ----
 
-    /** Dark is the default for new installs (dark-first media app). */
+    /** Light is the default for new installs (v5 redesign default; user can pick Dark/System). */
     val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { p ->
         ThemeMode.fromStored(p[Keys.THEME_MODE])
     }

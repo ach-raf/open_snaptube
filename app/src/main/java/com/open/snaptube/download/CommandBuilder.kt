@@ -131,6 +131,7 @@ object CommandBuilder {
         line.trim().takeIf { it.startsWith("TITLE=") }?.removePrefix("TITLE=")?.takeIf { it.isNotBlank() }
 
     private val SPEED_RE = Regex("""at\s+([\d.]+\s?\w+/s)""")
+    private val SIZE_RE = Regex("""of\s+(?:~\s*)?([\d.]+\s?\w+)""")
 
     /** "1.20MiB/s · 0:31 left" from a yt-dlp progress line + parsed ETA; null when neither is present. */
     fun speedEtaText(line: String, etaSeconds: Long): String? {
@@ -138,6 +139,10 @@ object CommandBuilder {
         val eta = formatEta(etaSeconds).takeIf { it.isNotEmpty() }?.let { "$it left" }
         return listOfNotNull(speed, eta).joinToString(" · ").ifEmpty { null }
     }
+
+    /** Total size from a yt-dlp progress line ("62.0% of ~ 4.51MiB at ..." -> "4.51MiB"). */
+    fun sizeLabel(line: String): String? =
+        SIZE_RE.find(line)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
 
     fun etaSeconds(minutes: String?, seconds: String?): Int {
         if (seconds == null) return 0

@@ -111,4 +111,22 @@ class CommandBuilderTest {
         "1.20MiB/s · 0:31 left",
         CommandBuilder.speedEtaText("[download]  42.0% of 10MiB at 1.20MiB/s ETA 00:31", 31),
     )
+
+    @Test
+    fun `size label parsed from progress line`() = assertEquals(
+        "10MiB",
+        CommandBuilder.sizeLabel("[download]  42.0% of 10MiB at 1.20MiB/s ETA 00:31"),
+    )
+
+    @Test
+    fun `size label handles approximate marker`() = assertEquals(
+        "4.51MiB",
+        CommandBuilder.sizeLabel("[download]   3.5% of ~ 4.51MiB at  610.52KiB/s ETA 00:12"),
+    )
+
+    @Test
+    fun `size label null without size`() = assertEquals(
+        null,
+        CommandBuilder.sizeLabel("[download] Destination: video.mp4"),
+    )
 }

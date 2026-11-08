@@ -150,8 +150,9 @@ class DownloadWorker(
                             lastNotificationAt = now
                             val pct = progress.toInt()
                             val speedEta = CommandBuilder.speedEtaText(line, eta)
+                            val sizeLabel = CommandBuilder.sizeLabel(line)
                             container.appScope.launch(Dispatchers.IO) {
-                                repository.setProgress(item.id, pct, speedEta)
+                                repository.setProgress(item.id, pct, speedEta, sizeLabel)
                             }
                             notificationManager.notify(
                                 item.id.toInt(),

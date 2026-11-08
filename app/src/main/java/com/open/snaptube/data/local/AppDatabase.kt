@@ -19,7 +19,7 @@ class Converters {
 
 @Database(
     entities = [DownloadItemEntity::class, CookieItemEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @androidx.room.TypeConverters(Converters::class)
@@ -39,9 +39,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: sizeLabel (hero-card size readout) (2026-11-08). */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE downloads ADD COLUMN sizeLabel TEXT")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "opensnaptube.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 // NEVER add fallbackToDestructiveMigration(): download history is user data.
                 .build()
     }

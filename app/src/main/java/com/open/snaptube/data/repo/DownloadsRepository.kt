@@ -51,8 +51,8 @@ class DownloadsRepository(private val downloadDao: DownloadDao) {
     suspend fun setStatus(id: Long, status: DownloadStatus, error: String? = null) =
         downloadDao.setStatus(id, status, error)
 
-    suspend fun setProgress(id: Long, progress: Int, speedEta: String?) =
-        downloadDao.setProgress(id, progress, speedEta)
+    suspend fun setProgress(id: Long, progress: Int, speedEta: String?, sizeLabel: String?) =
+        downloadDao.setProgress(id, progress, speedEta, sizeLabel)
 
     suspend fun setMeta(id: Long, title: String, thumb: String?, uploader: String?, dur: Long?) =
         downloadDao.setMeta(id, title, thumb, uploader, dur)

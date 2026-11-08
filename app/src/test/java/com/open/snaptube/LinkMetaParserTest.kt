@@ -21,4 +21,20 @@ class LinkMetaParserTest {
         val m = LinkMetaParser.parse("""{"title":"x"}""")
         assertNull(m.thumbnail); assertNull(m.durationSec)
     }
+    @Test fun heightsExtractedDescendingDedupedSkippingAudioOnly() {
+        val json = """{"title":"x","formats":[
+            {"height":720,"vcodec":"avc1"},
+            {"height":1080,"vcodec":"vp9"},
+            {"height":1080,"vcodec":"h263"},
+            {"height":1440,"vcodec":"vp9"},
+            {"height":null,"acodec":"mp4a","vcodec":"none"},
+            {"acodec":"mp4a","vcodec":"none"}
+        ]}"""
+        val m = LinkMetaParser.parse(json)
+        assertEquals(listOf(1440, 1080, 720), m.availableHeights)
+    }
+    @Test fun playlistWithoutFormatsHasNoHeights() {
+        val m = LinkMetaParser.parse("""{"_type":"playlist","entries":[{"id":"1"},{"id":"2"}]}""")
+        assertEquals(emptyList<Int>(), m.availableHeights)
+    }
 }

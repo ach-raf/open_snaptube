@@ -13,6 +13,8 @@ data class LinkMeta(
     val isGallery: Boolean,
     val entryCount: Int,
     val approxBytes: Long?,
+    /** Video heights this URL actually offers (desc, deduped, audio-only entries skipped). */
+    val availableHeights: List<Int> = emptyList(),
 )
 
 object LinkMetaParser {
@@ -30,7 +32,22 @@ object LinkMetaParser {
             isGallery = isPlaylist && (entries?.length() ?: 0) > 1,
             entryCount = entries?.length() ?: 1,
             approxBytes = if (o.has("filesize_approx") && !o.isNull("filesize_approx")) o.optLong("filesize_approx") else null,
+            availableHeights = parseHeights(o),
         )
+    }
+
+    /** Distinct video heights from the formats array, highest first (flat playlists have none). */
+    private fun parseHeights(o: org.json.JSONObject): List<Int> {
+        val formats = o.optJSONArray("formats") ?: return emptyList()
+        val seen = linkedSetOf<Int>()
+        for (i in 0 until formats.length()) {
+            val f = formats.optJSONObject(i) ?: continue
+            val vcodec = f.optString("vcodec", "")
+            if (vcodec == "none") continue // audio-only
+            val h = f.optInt("height", -1)
+            if (h > 0) seen.add(h)
+        }
+        return seen.sortedDescending()
     }
 }
 
