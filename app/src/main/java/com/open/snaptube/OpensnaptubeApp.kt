@@ -1,7 +1,12 @@
 package com.open.snaptube
 
 import android.app.Application
+import android.util.Log
 import com.open.snaptube.di.AppContainer
+import com.open.snaptube.engine.RuntimeManager
+import com.open.snaptube.notify.Notifications
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class OpensnaptubeApp : Application() {
     lateinit var container: AppContainer
@@ -10,7 +15,16 @@ class OpensnaptubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        container.syncScheduler.schedulePeriodic()
-        container.syncScheduler.requestSync()
+
+        Notifications.createChannels(this)
+
+        // first launch extracts the python/ffmpeg/deno packages: can take a while, run off main
+        container.appScope.launch(Dispatchers.IO) {
+            try {
+                RuntimeManager.init(this@OpensnaptubeApp)
+            } catch (e: Exception) {
+                Log.e("OpensnaptubeApp", "runtime init failed", e)
+            }
+        }
     }
 }

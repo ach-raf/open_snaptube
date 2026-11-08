@@ -1,0 +1,131 @@
+package com.open.snaptube.ui.home
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import com.open.snaptube.data.prefs.DownloadSettings
+import com.open.snaptube.download.CommandBuilder
+import com.open.snaptube.download.DownloadScheduler
+import com.open.snaptube.domain.model.DownloadType
+import com.open.snaptube.engine.RuntimeManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class HomeUiState(
+    val url: String = "",
+    val type: DownloadType = DownloadType.VIDEO,
+    val quality: String = CommandBuilder.VIDEO_QUALITIES.first(),
+    val audioFormat: String = CommandBuilder.AUDIO_FORMATS.first(),
+    val audioBitrate: String = CommandBuilder.AUDIO_BITRATES.first(),
+    val container: String = CommandBuilder.VIDEO_CONTAINERS.first(),
+    val engineReady: Boolean = RuntimeManager.initialized,
+    val engineError: String? = null,
+    val queuedMessage: String? = null,
+)
+
+class HomeViewModel(private val app: android.app.Application) : ViewModel() {
+    private val appContainer = (app as com.open.snaptube.OpensnaptubeApp).container
+
+    private val _state = MutableStateFlow(HomeUiState())
+    val state: StateFlow<HomeUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            // seed the selectors with the saved defaults
+            val settings: DownloadSettings = appContainer.settingsStore.current()
+            _state.update {
+                it.copy(
+                    quality = settings.videoQuality,
+                    audioFormat = settings.audioFormat,
+                    audioBitrate = settings.audioBitrate,
+                )
+            }
+            // wait for (or observe) engine init result
+            waitForEngine()
+        }
+        // a share intent may have landed before the first frame
+        consumeSharedUrl()
+    }
+
+    private fun waitForEngine() {
+        while (!RuntimeManager.initialized) {
+            val error = RuntimeManager.initError
+            if (error != null) {
+                _state.update { s -> s.copy(engineError = error.message ?: error.toString()) }
+                return
+            }
+            Thread.sleep(250)
+        }
+        _state.update { it.copy(engineReady = true, engineError = null) }
+    }
+
+    /** Picks up a URL handed over by a share intent (consumed once). */
+    fun consumeSharedUrl() {
+        val shared = appContainer.pendingSharedUrl
+        if (!shared.isNullOrBlank()) {
+            appContainer.pendingSharedUrl = null
+            val detected = CommandBuilder.detectType(shared)
+            _state.update { it.copy(url = shared, type = detected, queuedMessage = null) }
+            Log.i(TAG, "consumed shared url (${detected.name}): $shared")
+        }
+    }
+
+    fun setUrl(value: String) {
+        _state.update { it.copy(url = value, queuedMessage = null) }
+    }
+
+    fun setType(value: DownloadType) = _state.update { it.copy(type = value, queuedMessage = null) }
+    fun setQuality(value: String) = _state.update { it.copy(quality = value) }
+    fun setAudioFormat(value: String) = _state.update { it.copy(audioFormat = value) }
+    fun setAudioBitrate(value: String) = _state.update { it.copy(audioBitrate = value) }
+    fun setContainer(value: String) = _state.update { it.copy(container = value) }
+
+    fun queueDownload() {
+        val s = _state.value
+        val url = s.url.trim()
+        if (url.isEmpty()) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val type = if (urlIsImage(url) && s.type == DownloadType.VIDEO) DownloadType.IMAGE else s.type
+            val settings = appContainer.settingsStore.current()
+            val title = CommandBuilder.guessTitle(url)
+            val container = when (type) {
+                DownloadType.VIDEO -> s.container
+                DownloadType.AUDIO -> s.audioFormat
+                DownloadType.IMAGE, DownloadType.GALLERY -> ""
+            }
+            val id = appContainer.downloadsRepository.queue(
+                url = url,
+                title = title,
+                type = type,
+                container = container,
+                quality = s.quality,
+                bitrate = s.audioBitrate,
+            )
+            DownloadScheduler.enqueue(appContainer.appContext, id)
+            _state.update { it.copy(queuedMessage = "Queued: $title", url = "") }
+            Log.i(TAG, "queued download $id [$type] $url")
+        }
+    }
+
+    private fun urlIsImage(url: String): Boolean =
+        CommandBuilder.detectType(url) == DownloadType.IMAGE
+
+    companion object {
+        private const val TAG = "HomeViewModel"
+
+        val Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as com.open.snaptube.OpensnaptubeApp
+                HomeViewModel(app)
+            }
+        }
+    }
+}

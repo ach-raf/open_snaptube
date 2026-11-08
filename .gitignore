@@ -9,3 +9,6 @@ captures/
 *.apk
 *.aab
 keystore/
+
+# session journal (scratch)
+RUNLOG.md

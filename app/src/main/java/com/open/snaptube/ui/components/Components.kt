@@ -98,17 +98,3 @@ fun PrimaryButton(
     ) { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
 }
 
-/** Placeholder for screens not built yet. Delete its usage when the screen is implemented. */
-@Composable
-fun TodoScreen(title: String, spec: String, onBack: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxSize().background(AppColors.Background)) {
-        AppTopBar(title = title, onBack = onBack)
-        Column(
-            Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(stringResource(R.string.todo_screen, spec), color = AppColors.TextMuted, textAlign = TextAlign.Center)
-        }
-    }
-}

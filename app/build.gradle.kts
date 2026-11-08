@@ -36,10 +36,11 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // Real backend base URL (must end with "/"). See docs/API.md.
-        buildConfigField("String", "API_BASE_URL", "\"https://example.invalid/api/v1/\"")
-        // true = in-app FakeApi with demo data from assets/demo (no server needed).
-        buildConfigField("boolean", "USE_FAKE_API", "false")
+        // arm64-v8a only for now: the bundled deno AAR has no other ABIs, and skipping them
+        // keeps the APK at a sane size. Widen when the app is proven on a real device.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     // Must be declared BEFORE buildTypes: getByName("release") below resolves eagerly.
@@ -57,15 +58,10 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            buildConfigField("boolean", "USE_FAKE_API", "true")
         }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Client demo build: ./gradlew :app:assembleRelease -PdemoApi → signed APK against FakeApi.
-            if (project.hasProperty("demoApi")) {
-                buildConfigField("boolean", "USE_FAKE_API", "true")
-            }
             if (keystoreLoaded) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -80,6 +76,14 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // the runtime packages are executables shipped as fake .so libs: they must be extracted
+    // to disk in nativeLibraryDir or ProcessBuilder can't exec them
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     testOptions {
@@ -113,11 +117,21 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.kotlinx.serialization)
-    implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
     implementation(libs.kotlinx.serialization.json)
+
+    // yt-dlp runtime packages (bundled runtimes, extracted on first launch).
+    // python AAR also carries res/raw/ytdlp (the yt-dlp binary itself).
+    // deno is the JS runtime modern yt-dlp needs for YouTube extraction.
+    implementation("io.github.deniscerri:ytdlnis_packages.python:3.14.6")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.2")
+    implementation("io.github.deniscerri:ytdlnis_packages.deno:2.7.7")
+
+    // zip extraction of the runtime packages (symlink-aware, same combo YTDLnis ships)
+    implementation("commons-io:commons-io:2.5")
+    implementation("org.apache.commons:commons-compress:1.12")
+
+    // engine package extraction + yt-dlp updater store their state in default shared prefs
+    implementation("androidx.preference:preference-ktx:1.2.1")
 
     // Optional features — uncomment what the app needs (versions already in libs.versions.toml).
     // See references/patterns.md of the android-app-scaffold skill for the code that goes with each.

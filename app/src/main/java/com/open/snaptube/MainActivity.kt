@@ -1,44 +1,62 @@
 package com.open.snaptube
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.open.snaptube.data.prefs.Session
-import com.open.snaptube.ui.login.LoginScreen
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.open.snaptube.ui.nav.AppNavHost
-import com.open.snaptube.ui.theme.AppColors
 import com.open.snaptube.ui.theme.AppTheme
-import kotlinx.coroutines.flow.map
+import com.open.snaptube.util.extractUrl
 
 class MainActivity : ComponentActivity() {
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            Log.i("MainActivity", "notification permission granted=$granted")
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { AppTheme { Root(application as OpensnaptubeApp) } }
+        requestNotificationPermissionIfNeeded()
+        handleShareIntent(intent)
+        setContent { AppTheme { AppNavHost() } }
     }
-}
 
-private sealed interface SessionUi {
-    data object Loading : SessionUi
-    data class Loaded(val session: Session?) : SessionUi
-}
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            == PackageManager.PERMISSION_GRANTED
+        ) return
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
-/** Logged out → Login. Logged in → main app. Clearing the session anywhere returns here by itself. */
-@Composable
-private fun Root(app: OpensnaptubeApp) {
-    val flow = remember { app.container.sessionStore.session.map { SessionUi.Loaded(it) } }
-    val state by flow.collectAsStateWithLifecycle(SessionUi.Loading)
-    when (val s = state) {
-        SessionUi.Loading -> Box(Modifier.fillMaxSize().background(AppColors.Brand))
-        is SessionUi.Loaded -> if (s.session == null) LoginScreen() else AppNavHost(s.session)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    /**
+     * Share-sheet entry: a shared text URL lands here, the home screen picks it up
+     * from container.pendingSharedUrl.
+     */
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val url = text.extractUrl()
+        if (url != null) {
+            val container = (application as OpensnaptubeApp).container
+            container.pendingSharedUrl = url
+            Log.i("MainActivity", "received shared url: $url")
+        } else {
+            Log.w("MainActivity", "share intent without a URL: $text")
+        }
     }
 }

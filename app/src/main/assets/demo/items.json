@@ -1,6 +1,0 @@
-[
-  { "id": "A-001", "title": "First demo item", "done": false },
-  { "id": "A-002", "title": "Second demo item", "done": false },
-  { "id": "A-003", "title": "Already done item", "done": true },
-  { "id": "A-004", "title": "Fourth demo item", "done": false }
-]
