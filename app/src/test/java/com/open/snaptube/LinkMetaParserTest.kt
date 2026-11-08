@@ -37,4 +37,21 @@ class LinkMetaParserTest {
         val m = LinkMetaParser.parse("""{"_type":"playlist","entries":[{"id":"1"},{"id":"2"}]}""")
         assertEquals(emptyList<Int>(), m.availableHeights)
     }
+    @Test fun instagramCarouselWithNullImageEntriesIsGallery() {
+        // what --flat-playlist --ignore-no-formats-error returns for an image carousel:
+        // image entries come back as nulls, only video entries are real objects
+        val json = """{"_type":"playlist","title":"Post by nicola","entries":[null,null,{"id":"v1","title":"Video by nicola"},null]}"""
+        val m = LinkMetaParser.parse(json)
+        assertEquals(true, m.isGallery)
+        assertEquals(4, m.entryCount)
+        assertEquals(emptyList<Int>(), m.availableHeights)
+    }
+    @Test fun instagramImagePostHasNoFormatsAndNoHeights() {
+        // single image post with --ignore-no-formats-error: proper JSON, empty formats array
+        val json = """{"_type":"video","id":"DcvzGw9xFWb","title":"Video by ifri__06","uploader":"IFRI","formats":[],"thumbnail":"https://x/1.jpg"}"""
+        val m = LinkMetaParser.parse(json)
+        assertEquals(false, m.isGallery)
+        assertEquals(emptyList<Int>(), m.availableHeights)
+        assertEquals("https://x/1.jpg", m.thumbnail)
+    }
 }

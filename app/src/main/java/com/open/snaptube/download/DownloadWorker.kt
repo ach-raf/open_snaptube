@@ -130,51 +130,63 @@ class DownloadWorker(
             val notificationManager = applicationContext
                 .getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
 
-            val response = RuntimeManager.runKillable { processId ->
-                activeProcessIds[item.id] = processId
-                try {
-                    RuntimeManager.execute(
-                        request = request,
-                        processId = processId,
-                        redirectErrorStream = true,
-                    ) { progress, eta, line ->
-                        // callback runs on the reader thread: only non-suspend work here —
-                        // DB writes are launched into appScope(IO), never runBlocking
-                        CommandBuilder.parseTitleLine(line)?.let { t ->
-                            if (item.title != t) container.appScope.launch(Dispatchers.IO) {
-                                repository.setMeta(item.id, t, item.thumbnailUrl, item.uploader, item.durationSec)
+            // The Instagram image shim always exits non-zero (the extractor still raises
+            // "no video formats" after every thumbnail was written), so its ExecuteException
+            // is kept and only turned into a real failure when no file landed in staging.
+            var toleratedShimError: ExecuteException? = null
+            val response = try {
+                RuntimeManager.runKillable { processId ->
+                    activeProcessIds[item.id] = processId
+                    try {
+                        RuntimeManager.execute(
+                            request = request,
+                            processId = processId,
+                            redirectErrorStream = true,
+                        ) { progress, eta, line ->
+                            // callback runs on the reader thread: only non-suspend work here —
+                            // DB writes are launched into appScope(IO), never runBlocking
+                            CommandBuilder.parseTitleLine(line)?.let { t ->
+                                if (item.title != t) container.appScope.launch(Dispatchers.IO) {
+                                    repository.setMeta(item.id, t, item.thumbnailUrl, item.uploader, item.durationSec)
+                                }
+                            }
+                            val now = System.currentTimeMillis()
+                            if (now - lastNotificationAt >= 700) {
+                                lastNotificationAt = now
+                                val pct = progress.toInt()
+                                val speedEta = CommandBuilder.speedEtaText(line, eta)
+                                val sizeLabel = CommandBuilder.sizeLabel(line)
+                                container.appScope.launch(Dispatchers.IO) {
+                                    repository.setProgress(item.id, pct, speedEta, sizeLabel)
+                                }
+                                notificationManager.notify(
+                                    item.id.toInt(),
+                                    Notifications.progress(
+                                        applicationContext, item.id, item.title, item.type,
+                                        pct, speedEta ?: line,
+                                    ),
+                                )
                             }
                         }
-                        val now = System.currentTimeMillis()
-                        if (now - lastNotificationAt >= 700) {
-                            lastNotificationAt = now
-                            val pct = progress.toInt()
-                            val speedEta = CommandBuilder.speedEtaText(line, eta)
-                            val sizeLabel = CommandBuilder.sizeLabel(line)
-                            container.appScope.launch(Dispatchers.IO) {
-                                repository.setProgress(item.id, pct, speedEta, sizeLabel)
-                            }
-                            notificationManager.notify(
-                                item.id.toInt(),
-                                Notifications.progress(
-                                    applicationContext, item.id, item.title, item.type,
-                                    pct, speedEta ?: line,
-                                ),
-                            )
-                        }
+                    } finally {
+                        activeProcessIds.remove(item.id)
                     }
-                } finally {
-                    activeProcessIds.remove(item.id)
                 }
+            } catch (e: ExecuteException) {
+                if (!CommandBuilder.usesImageShim(item)) throw e
+                Log.w(TAG, "download ${item.id} exited with an error on the image shim route: ${e.message}")
+                toleratedShimError = e
+                null
             }
 
-            val produced = findProducedFiles(response.out, staging)
-            Log.i(
-                TAG,
-                "download ${item.id} finished in ${response.elapsedTime}ms, files=${produced.size}"
-            )
+            val produced = findProducedFiles(response?.out ?: "", staging)
+            val durationText = response?.let { " in ${it.elapsedTime}ms" } ?: " (shim error exit)"
+            Log.i(TAG, "download ${item.id} finished$durationText, files=${produced.size}")
             if (produced.isEmpty()) {
-                throw ExecuteException("yt-dlp finished but produced no file")
+                throw toleratedShimError ?: ExecuteException("yt-dlp finished but produced no file")
+            }
+            if (toleratedShimError != null) {
+                Log.i(TAG, "download ${item.id}: ${produced.size} file(s) landed despite the shim error exit - keeping them")
             }
 
             val published = withContext(Dispatchers.IO) {
@@ -196,8 +208,9 @@ class DownloadWorker(
     }
 
     /**
-     * Files yt-dlp reported via --print after_move, falling back to everything left in staging
-     * (covers edge cases like batch files where prints get interleaved).
+     * Files yt-dlp reported via --print after_move PLUS everything left in staging. The walk
+     * matters for the Instagram image shim: thumbnail files are never printed via after_move,
+     * and a mixed gallery that also contains a video would otherwise drop every image.
      */
     private fun findProducedFiles(out: String, staging: File): List<File> {
         val printed = out.lineSequence()
@@ -206,10 +219,10 @@ class DownloadWorker(
             .map(::File)
             .filter { it.isFile }
             .toList()
-        if (printed.isNotEmpty()) return printed
-        return staging.walkTopDown()
+        val walked = staging.walkTopDown()
             .filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") && !it.name.endsWith(".temp") }
             .toList()
+        return (printed + walked).distinctBy { it.absolutePath }
     }
 
     private fun foregroundServiceType(): Int =
