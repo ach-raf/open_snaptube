@@ -8,6 +8,10 @@ import com.open.snaptube.data.repo.DownloadsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** A URL handed over by a share intent; [seq] strictly increases per share. */
+data class SharedUrlEvent(val seq: Long, val url: String)
 
 /**
  * Manual dependency injection (no Hilt on purpose: fewer moving parts to break).
@@ -24,9 +28,14 @@ class AppContainer(context: Context) {
     val cookiesRepository = CookiesRepository(context, database.cookieDao())
     val downloadsRepository = DownloadsRepository(database.downloadDao())
 
-    /** URL handed over from a share intent; the home screen consumes it once. */
-    @Volatile
-    var pendingSharedUrl: String? = null
+    /**
+     * One share-intent hand-off. The nav layer watches this flow to jump to Home and Home's
+     * ViewModel consumes it into its own state. The value is deliberately NOT nulled after
+     * consumption: nulling raced the nav watcher (it recomposed to null before navigating)
+     * and left the user stranded on the old tab. [SharedUrlEvent.seq] makes re-delivery
+     * detectable instead: every observer skips events it has already seen.
+     */
+    val sharedUrls = MutableStateFlow<SharedUrlEvent?>(null)
 
     interface Provider {
         val container: AppContainer

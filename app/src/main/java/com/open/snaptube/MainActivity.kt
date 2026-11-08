@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.open.snaptube.di.SharedUrlEvent
 import com.open.snaptube.ui.nav.AppNavHost
 import com.open.snaptube.ui.theme.AppTheme
 import com.open.snaptube.util.extractUrl
@@ -44,8 +45,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Share-sheet entry: a shared text URL lands here, the home screen picks it up
-     * from container.pendingSharedUrl.
+     * Share-sheet entry: a shared text URL lands here, written into container.sharedUrls
+     * (a StateFlow) so Home observes it whether the app was cold or warm.
      */
     private fun handleShareIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
@@ -53,7 +54,10 @@ class MainActivity : ComponentActivity() {
         val url = text.extractUrl()
         if (url != null) {
             val container = (application as OpensnaptubeApp).container
-            container.pendingSharedUrl = url
+            container.sharedUrls.value = SharedUrlEvent(
+                seq = System.currentTimeMillis(),
+                url = url,
+            )
             Log.i("MainActivity", "received shared url: $url")
         } else {
             Log.w("MainActivity", "share intent without a URL: $text")

@@ -59,9 +59,6 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Fact
     val state by viewModel.state.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
 
-    // pick up a share-intent URL whenever the tab becomes visible again
-    LaunchedEffect(Unit) { viewModel.consumeSharedUrl() }
-
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.app_name))
 

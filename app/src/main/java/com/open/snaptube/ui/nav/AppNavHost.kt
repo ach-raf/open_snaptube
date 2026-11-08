@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -30,6 +31,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.open.snaptube.OpensnaptubeApp
 import com.open.snaptube.R
 import com.open.snaptube.ui.cookies.CookiesScreen
 import com.open.snaptube.ui.downloads.DownloadsScreen
@@ -56,6 +59,13 @@ private val barItems = listOf(
 @Composable
 fun AppNavHost() {
     val nav = rememberNavController()
+    // jump to Home when something is shared while the user is on another tab; Home's
+    // ViewModel then picks the URL up from the same StateFlow (keyed on the event seq)
+    val container = (LocalContext.current.applicationContext as OpensnaptubeApp).container
+    val shared by container.sharedUrls.collectAsStateWithLifecycle()
+    LaunchedEffect(shared?.seq) {
+        if (shared != null) nav.navigateTab(HomeRoute)
+    }
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     // sub-screens like the cookie login render full-screen without the bottom bar

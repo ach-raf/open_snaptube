@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -51,8 +52,19 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             // wait for (or observe) engine init result
             waitForEngine()
         }
-        // a share intent may have landed before the first frame
-        consumeSharedUrl()
+        // a share intent may land any time (cold or warm): observe it instead of polling once.
+        // consume = skip events already applied (compare seq); the flow value itself is never
+        // nulled, so the nav layer watching the same flow can always see the latest share.
+        viewModelScope.launch {
+            var consumedSeq = 0L
+            appContainer.sharedUrls.filterNotNull().collect { event ->
+                if (event.seq == consumedSeq) return@collect
+                consumedSeq = event.seq
+                val detected = CommandBuilder.detectType(event.url)
+                _state.update { it.copy(url = event.url, type = detected, queuedTitle = null) }
+                Log.i(TAG, "consumed shared url (${detected.name}): ${event.url}")
+            }
+        }
     }
 
     private fun waitForEngine() {
@@ -65,17 +77,6 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             Thread.sleep(250)
         }
         _state.update { it.copy(engineReady = true, engineError = null) }
-    }
-
-    /** Picks up a URL handed over by a share intent (consumed once). */
-    fun consumeSharedUrl() {
-        val shared = appContainer.pendingSharedUrl
-        if (!shared.isNullOrBlank()) {
-            appContainer.pendingSharedUrl = null
-            val detected = CommandBuilder.detectType(shared)
-            _state.update { it.copy(url = shared, type = detected, queuedTitle = null) }
-            Log.i(TAG, "consumed shared url (${detected.name}): $shared")
-        }
     }
 
     fun setUrl(value: String) {
