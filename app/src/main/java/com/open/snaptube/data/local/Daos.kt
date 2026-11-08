@@ -1,58 +1,64 @@
 package com.open.snaptube.data.local
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Upsert
-import com.open.snaptube.domain.model.OutboxState
+import androidx.room.Update
+import com.open.snaptube.domain.model.DownloadStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface ItemDao {
-    @Query("SELECT * FROM item ORDER BY id")
-    fun observeAll(): Flow<List<ItemEntity>>
+interface DownloadDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: DownloadItemEntity): Long
 
-    @Query("SELECT * FROM item WHERE id = :id")
-    suspend fun get(id: String): ItemEntity?
+    @Update(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun update(item: DownloadItemEntity)
 
-    @Upsert
-    suspend fun upsert(items: List<ItemEntity>)
+    @Query("SELECT * FROM downloads WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): DownloadItemEntity?
 
-    /** Refresh replaces server data but never rows with an un-sent local change. */
-    @Query("DELETE FROM item WHERE pendingEventId IS NULL")
-    suspend fun deleteSynced()
+    @Query("SELECT * FROM downloads WHERE id = :id LIMIT 1")
+    fun observeById(id: Long): Flow<DownloadItemEntity?>
 
-    @Query("UPDATE item SET pendingEventId = NULL WHERE pendingEventId = :eventId")
-    suspend fun clearPending(eventId: String)
+    @Query("SELECT * FROM downloads ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<DownloadItemEntity>>
+
+    @Query("SELECT * FROM downloads WHERE status = :status")
+    suspend fun getByStatus(status: DownloadStatus): List<DownloadItemEntity>
+
+    @Query("UPDATE downloads SET status = :status, error = :error WHERE id = :id")
+    suspend fun setStatus(id: Long, status: DownloadStatus, error: String? = null)
+
+    @Query("DELETE FROM downloads WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM downloads WHERE status IN (:statuses)")
+    suspend fun deleteByStatuses(statuses: List<DownloadStatus>)
+
+    @Query("DELETE FROM downloads")
+    suspend fun deleteAll()
 }
 
 @Dao
-interface OutboxDao {
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(event: OutboxEventEntity)
+interface CookieDao {
+    @Query("SELECT * FROM cookies ORDER BY id DESC")
+    fun observeAll(): Flow<List<CookieItemEntity>>
 
-    @Query("SELECT * FROM outbox_event WHERE state = 'PENDING' OR state = 'SENDING' ORDER BY createdAt")
-    suspend fun pendingOldestFirst(): List<OutboxEventEntity>
+    @Query("SELECT * FROM cookies WHERE enabled = 1 ORDER BY id DESC")
+    suspend fun getAllEnabled(): List<CookieItemEntity>
 
-    @Query("SELECT COUNT(*) FROM outbox_event WHERE state = 'PENDING' OR state = 'SENDING'")
-    suspend fun countPending(): Int
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(item: CookieItemEntity): Long
 
-    @Query("SELECT COUNT(*) FROM outbox_event WHERE state = 'PENDING' OR state = 'SENDING'")
-    fun observePendingCount(): Flow<Int>
+    @Delete
+    suspend fun delete(item: CookieItemEntity)
 
-    @Query("SELECT * FROM outbox_event WHERE state IN (:states) ORDER BY createdAt DESC")
-    fun observeByState(states: List<OutboxState>): Flow<List<OutboxEventEntity>>
+    @Query("DELETE FROM cookies")
+    suspend fun deleteAll()
 
-    @Query("UPDATE outbox_event SET state = :state, attempts = attempts + 1, lastError = :error WHERE id = :id")
-    suspend fun markAttempt(id: String, state: OutboxState, error: String?)
-
-    @Query("UPDATE outbox_event SET state = 'ACKED', ackedAt = :at, lastError = NULL WHERE id = :id")
-    suspend fun markAcked(id: String, at: Long)
-
-    @Query("UPDATE outbox_event SET state = 'REJECTED', rejectReason = :reason WHERE id = :id")
-    suspend fun markRejected(id: String, reason: String)
-
-    @Query("UPDATE outbox_event SET state = 'DISMISSED' WHERE id = :id")
-    suspend fun dismiss(id: String)
+    @Query("UPDATE cookies SET enabled = :enabled WHERE id = :id")
+    suspend fun changeEnabledState(id: Long, enabled: Boolean)
 }
