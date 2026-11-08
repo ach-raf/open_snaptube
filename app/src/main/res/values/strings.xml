@@ -177,6 +177,9 @@
     <string name="settings_engine_header">Download Engine</string>
     <string name="settings_accounts_header">Accounts</string>
     <string name="settings_check_updates">Check for updates now</string>
+    <string name="update_up_to_date">yt-dlp is up to date</string>
+    <string name="update_done">yt-dlp updated</string>
+    <string name="update_failed">Update failed — check your connection and try again</string>
     <string name="engine_bundled_footer">Python, FFmpeg and Deno are bundled and run on this device — nothing is sent to a server.</string>
     <string name="cookies_footer">Cookies are saved on this device only and used automatically for matching sites.</string>
     <string name="settings_log_in_another">Log in to another site</string>
