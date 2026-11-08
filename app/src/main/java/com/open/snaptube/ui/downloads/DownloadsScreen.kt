@@ -41,6 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.open.snaptube.R
 import com.open.snaptube.data.local.DownloadItemEntity
+import com.open.snaptube.download.FriendlyError
 import com.open.snaptube.domain.model.DownloadStatus
 import com.open.snaptube.domain.model.DownloadType
 import com.open.snaptube.ui.components.DepthCard
@@ -173,15 +177,7 @@ private fun DownloadRow(
                         )
                     }
                 }
-                DownloadStatus.ERROR -> {
-                    Text(
-                        item.error ?: "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = DepthTheme.colors.danger,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                DownloadStatus.ERROR -> ErrorBody(item.error)
                 DownloadStatus.CANCELLED -> Unit
             }
 
@@ -254,6 +250,41 @@ private fun IndeterminateTrack() {
                 }
                 .background(DepthTheme.colors.accent, RoundedCornerShape(Radius.pill)),
         )
+    }
+}
+
+/** Friendly one-liner from the stored `KIND|technical` error, with a collapsible technical Details. */
+@Composable
+private fun ErrorBody(stored: String?) {
+    val (kind, technical) = remember(stored) { FriendlyError.parseStored(stored) }
+    var showDetails by remember(stored) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(
+            when (kind) {
+                FriendlyError.Kind.LOGIN_REQUIRED -> stringResource(R.string.err_login_required)
+                FriendlyError.Kind.UNAVAILABLE -> stringResource(R.string.err_unavailable)
+                FriendlyError.Kind.UNSUPPORTED -> stringResource(R.string.err_unsupported)
+                FriendlyError.Kind.NETWORK -> stringResource(R.string.err_network)
+                FriendlyError.Kind.OUTDATED_ENGINE -> stringResource(R.string.err_outdated)
+                FriendlyError.Kind.UNKNOWN, null -> stringResource(R.string.err_unknown)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = DepthTheme.colors.danger,
+        )
+        TextButton(onClick = { showDetails = !showDetails }) {
+            Text(
+                stringResource(R.string.err_details),
+                style = MaterialTheme.typography.labelMedium,
+                color = DepthTheme.colors.textMuted,
+            )
+        }
+        if (showDetails) {
+            Text(
+                technical,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = DepthTheme.colors.textMuted,
+            )
+        }
     }
 }
 

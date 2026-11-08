@@ -60,6 +60,13 @@
 
     <string name="section_download">Download</string>
     <string name="settings_saved_to">Saved to</string>
+    <string name="err_login_required">This needs a login — open Accounts and sign in to the site.</string>
+    <string name="err_unavailable">This content is unavailable (private, removed, or region-locked).</string>
+    <string name="err_unsupported">This link isn’t supported.</string>
+    <string name="err_network">No connection — check your internet and retry.</string>
+    <string name="err_outdated">The site changed. Update the downloader in Settings, then retry.</string>
+    <string name="err_unknown">Download failed.</string>
+    <string name="err_details">Details</string>
     <string name="default_video_quality">Video quality</string>
     <string name="default_audio_format">Audio format</string>
     <string name="section_engine">Engine</string>

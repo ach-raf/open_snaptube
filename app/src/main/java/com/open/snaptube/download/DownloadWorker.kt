@@ -50,7 +50,7 @@ class DownloadWorker(
             if (e is kotlinx.coroutines.CancellationException) throw e
             Log.e(TAG, "download $downloadId crashed before/outside the normal error path", e)
             runCatching {
-                repository.setStatus(downloadId, DownloadStatus.ERROR, e.message ?: e.toString())
+                repository.setStatus(downloadId, DownloadStatus.ERROR, storedError(e))
             }
             Result.success() // the failure is recorded on the item; don't also fail the work
         }
@@ -93,11 +93,17 @@ class DownloadWorker(
         } catch (e: Exception) {
             val message = e.message?.ifBlank { e.toString() } ?: e.toString()
             Log.e(TAG, "download $downloadId failed", e)
-            repository.setStatus(downloadId, DownloadStatus.ERROR, message)
+            repository.setStatus(downloadId, DownloadStatus.ERROR, storedError(e))
             Notifications.cancelProgress(applicationContext, downloadId)
-            Notifications.errored(applicationContext, downloadId, item.title, message)
+            Notifications.errored(applicationContext, downloadId, item.title, FriendlyError.technicalOf(storedError(e)))
             Result.success() // the failure is recorded on the item; don't also fail the work
         }
+    }
+
+    /** Errors land on the row as `KIND|technical` so the UI can localize; see FriendlyError.parseStored. */
+    private fun storedError(e: Throwable): String {
+        val f = FriendlyError.classify(e.message?.ifBlank { e.toString() } ?: e.toString())
+        return "${f.kind.name}|${f.technical.take(1500)}"
     }
 
     private suspend fun runDownload(
