@@ -185,7 +185,7 @@ class DownloadWorker(
 
             staging.deleteRecursively()
             Notifications.cancelProgress(applicationContext, item.id)
-            Notifications.finished(applicationContext, item.id, item.title, produced.first().name)
+            Notifications.finished(applicationContext, item.id, item.title, published.first())
             repository.markDone(item.id, published)
         } catch (e: Exception) {
             // every failure/cancel path leaves no staging garbage behind

@@ -61,6 +61,39 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
         .map { it.take(3) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** True when the device has no usable network. Queuing stays enabled — WorkManager waits. */
+    private val _offline = MutableStateFlow(false)
+    val offline: StateFlow<Boolean> = _offline.asStateFlow()
+
+    private val networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) {
+            _offline.value = false
+        }
+
+        override fun onLost(network: android.net.Network) {
+            val cm = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+                as android.net.ConnectivityManager
+            _offline.value = cm.activeNetwork == null
+        }
+    }
+
+    init {
+        run {
+            val cm = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+                as android.net.ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            _offline.value = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
+            cm.registerDefaultNetworkCallback(networkCallback)
+        }
+    }
+
+    override fun onCleared() {
+        val cm = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as android.net.ConnectivityManager
+        runCatching { cm.unregisterNetworkCallback(networkCallback) }
+        super.onCleared()
+    }
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             // seed the selectors with the saved defaults

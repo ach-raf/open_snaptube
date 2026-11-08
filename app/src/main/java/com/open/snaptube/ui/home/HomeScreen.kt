@@ -97,6 +97,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val offline by viewModel.offline.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val haptics = LocalHapticFeedback.current
     val snackbarHost = remember { androidx.compose.material3.SnackbarHostState() }
@@ -187,6 +188,9 @@ fun HomeScreen(
                         .height(1.dp)
                         .background(DepthTheme.colors.hairline),
                 )
+                if (offline) {
+                    OfflineStrip()
+                }
                 AppSnackbarHost(
                     hostState = snackbarHost,
                     modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
@@ -295,6 +299,22 @@ private fun EngineSheet(state: HomeUiState, onRetry: () -> Unit, onDismiss: () -
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/** Quiet inline offline notice; the CTA stays enabled — WorkManager waits for a connection. */
+@Composable
+private fun OfflineStrip() {
+    Text(
+        stringResource(R.string.offline_notice),
+        style = MaterialTheme.typography.labelMedium,
+        color = DepthTheme.colors.warning,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(DepthTheme.colors.warning.copy(alpha = 0.10f))
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+    )
 }
 
 @Composable
