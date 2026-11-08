@@ -45,6 +45,7 @@
     <!-- WebView cookie login -->
     <string name="login_to_site">Log in to a site</string>
     <string name="login_to_site_subtitle">Log in inside the app, saved on this device only</string>
+    <string name="back">Back</string>
     <string name="login_subtitle">Log in, then tap Save cookies</string>
     <string name="login_dialog_title">Log in to a site</string>
     <string name="login_dialog_hint">Site URL, e.g. instagram.com</string>

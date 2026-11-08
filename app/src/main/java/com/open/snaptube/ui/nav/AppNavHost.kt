@@ -29,12 +29,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
+import androidx.compose.ui.platform.LocalContext
 import com.open.snaptube.R
 import com.open.snaptube.ui.cookies.CookiesScreen
 import com.open.snaptube.ui.downloads.DownloadsScreen
 import com.open.snaptube.ui.home.HomeScreen
-import com.open.snaptube.ui.login.LoginScreen
+import com.open.snaptube.ui.login.LoginActivity
 import com.open.snaptube.ui.settings.SettingsScreen
 import com.open.snaptube.ui.theme.DepthTheme
 import com.open.snaptube.ui.theme.Spacing
@@ -94,12 +94,11 @@ fun AppNavHost() {
         NavHost(navController = nav, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
             composable<HomeRoute> { HomeScreen() }
             composable<DownloadsRoute> { DownloadsScreen() }
-            composable<CookiesRoute> { CookiesScreen(onOpenLogin = { nav.navigate(LoginRoute(it)) }) }
-            composable<SettingsRoute> { SettingsScreen() }
-            composable<LoginRoute> { entry ->
-                val route = entry.toRoute<LoginRoute>()
-                LoginScreen(url = route.url, onBack = { nav.popBackStack() })
+            composable<CookiesRoute> {
+                val context = LocalContext.current
+                CookiesScreen(onOpenLogin = { context.startActivity(LoginActivity.intent(context, it)) })
             }
+            composable<SettingsRoute> { SettingsScreen() }
         }
     }
 }

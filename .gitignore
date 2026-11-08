@@ -13,3 +13,6 @@ keystore/
 # session journal (scratch)
 RUNLOG.md
 release/
+
+# superpowers plan-execution scratch space
+.superpowers/
