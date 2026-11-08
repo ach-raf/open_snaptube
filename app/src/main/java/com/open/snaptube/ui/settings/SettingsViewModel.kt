@@ -1,7 +1,5 @@
 package com.open.snaptube.ui.settings
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -47,11 +45,6 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
         }
     }
 
-    fun setDownloadPath(path: String) = viewModelScope.launch(Dispatchers.IO) {
-        container.settingsStore.setDownloadPath(path.trim())
-        refreshSettings()
-    }
-
     fun setVideoQuality(q: String) = viewModelScope.launch(Dispatchers.IO) {
         container.settingsStore.setVideoQuality(q); refreshSettings()
     }
@@ -93,16 +86,6 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
             }
         }
     }
-
-    fun openAllFilesAccessSettings() {
-        val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { app.startActivity(intent) }
-            .onFailure { android.util.Log.w(TAG, "cannot open all-files-access settings", it) }
-    }
-
-    fun allFilesGranted(): Boolean =
-        android.os.Environment.isExternalStorageManager()
 
     companion object {
         private const val TAG = "SettingsViewModel"

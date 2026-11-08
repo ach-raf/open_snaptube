@@ -59,14 +59,12 @@
     <string name="login_no_cookies_toast">No cookies found — log in first</string>
 
     <string name="section_download">Download</string>
-    <string name="download_path">Download folder</string>
+    <string name="settings_saved_to">Saved to</string>
     <string name="default_video_quality">Video quality</string>
     <string name="default_audio_format">Audio format</string>
     <string name="section_engine">Engine</string>
     <string name="ytdlp_version">yt-dlp version: %1$s</string>
     <string name="update_ytdlp">Update yt-dlp</string>
-    <string name="storage_permission_needed">Downloads need \"All files access\" so yt-dlp can write to your download folder.</string>
-    <string name="grant_all_files">Grant all files access</string>
 
     <string name="notif_channel_downloads">Downloads</string>
     <string name="notif_channel_downloads_desc">Progress, finished and failed downloads</string>
