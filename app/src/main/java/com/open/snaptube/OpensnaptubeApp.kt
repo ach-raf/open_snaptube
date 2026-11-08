@@ -8,9 +8,8 @@ import com.open.snaptube.notify.Notifications
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class OpensnaptubeApp : Application() {
-    lateinit var container: AppContainer
-        private set
+class OpensnaptubeApp : Application(), AppContainer.Provider {
+    override lateinit var container: AppContainer
 
     override fun onCreate() {
         super.onCreate()

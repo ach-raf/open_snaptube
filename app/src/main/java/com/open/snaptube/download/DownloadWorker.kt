@@ -8,9 +8,12 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import com.open.snaptube.OpensnaptubeApp
 import com.open.snaptube.R
 import com.open.snaptube.data.local.DownloadItemEntity
+import com.open.snaptube.data.repo.DownloadsRepository
 import com.open.snaptube.di.AppContainer
+import com.open.snaptube.domain.model.DownloadStatus
 import com.open.snaptube.engine.RuntimeManager
 import com.open.snaptube.engine.RuntimeManager.CanceledException
 import com.open.snaptube.engine.models.ExecuteException
@@ -39,14 +42,31 @@ class DownloadWorker(
             Log.e(TAG, "worker started without a valid download id")
             return Result.failure()
         }
-        val container = (applicationContext as AppContainer.Provider).container
+        val container = (applicationContext as OpensnaptubeApp).container
         val repository = container.downloadsRepository
+        return try {
+            execute(downloadId, container, repository)
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "download $downloadId crashed before/outside the normal error path", e)
+            runCatching {
+                repository.setStatus(downloadId, DownloadStatus.ERROR, e.message ?: e.toString())
+            }
+            Result.success() // the failure is recorded on the item; don't also fail the work
+        }
+    }
+
+    private suspend fun execute(
+        downloadId: Long,
+        container: AppContainer,
+        repository: DownloadsRepository,
+    ): Result {
         val item = repository.get(downloadId)
         if (item == null) {
             Log.w(TAG, "download $downloadId vanished from the DB, skipping")
             return Result.failure()
         }
-        if (item.status != com.open.snaptube.domain.model.DownloadStatus.QUEUED) {
+        if (item.status != DownloadStatus.QUEUED) {
             Log.i(TAG, "download $downloadId is ${item.status}, not QUEUED - skipping")
             return Result.success()
         }
@@ -73,7 +93,7 @@ class DownloadWorker(
         } catch (e: Exception) {
             val message = e.message?.ifBlank { e.toString() } ?: e.toString()
             Log.e(TAG, "download $downloadId failed", e)
-            repository.setStatus(downloadId, com.open.snaptube.domain.model.DownloadStatus.ERROR, message)
+            repository.setStatus(downloadId, DownloadStatus.ERROR, message)
             Notifications.cancelProgress(applicationContext, downloadId)
             Notifications.errored(applicationContext, downloadId, item.title, message)
             Result.success() // the failure is recorded on the item; don't also fail the work
@@ -82,7 +102,7 @@ class DownloadWorker(
 
     private suspend fun runDownload(
         container: AppContainer,
-        repository: com.open.snaptube.data.repo.DownloadsRepository,
+        repository: DownloadsRepository,
         item: DownloadItemEntity,
     ) {
         val settings = container.settingsStore.current()
@@ -99,7 +119,7 @@ class DownloadWorker(
         val request: YTDLRequest = CommandBuilder.buildRequest(item, settings.downloadPath, cookieFile)
         Log.d(TAG, "download ${item.id} command: ${request.buildCommand().joinToString(" ")}")
 
-        repository.setStatus(item.id, com.open.snaptube.domain.model.DownloadStatus.ACTIVE)
+        repository.setStatus(item.id, DownloadStatus.ACTIVE)
 
         val startedAt = System.currentTimeMillis()
         var lastNotificationAt = 0L
