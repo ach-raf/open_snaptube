@@ -9,15 +9,28 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import com.open.snaptube.data.prefs.DownloadSettings
 import com.open.snaptube.download.CommandBuilder
 import com.open.snaptube.download.DownloadScheduler
+import com.open.snaptube.download.FriendlyError
+import com.open.snaptube.download.LinkMeta
+import com.open.snaptube.download.MetadataFetcher
 import com.open.snaptube.domain.model.DownloadType
 import com.open.snaptube.engine.RuntimeManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** Link preview lifecycle for the URL in the field. Failure never blocks downloading. */
+sealed interface PreviewState {
+    data object Idle : PreviewState
+    data object Loading : PreviewState
+    data class Ready(val meta: LinkMeta) : PreviewState
+    data class Failed(val kind: FriendlyError.Kind, val technical: String) : PreviewState
+}
 
 data class HomeUiState(
     val url: String = "",
@@ -30,6 +43,7 @@ data class HomeUiState(
     val engineError: String? = null,
     /** title of the last queued download; the screen renders it via resources */
     val queuedTitle: String? = null,
+    val preview: PreviewState = PreviewState.Idle,
 )
 
 class HomeViewModel(private val app: android.app.Application) : ViewModel() {
@@ -62,25 +76,61 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
                 consumedSeq = event.seq
                 val detected = CommandBuilder.detectType(event.url)
                 _state.update { it.copy(url = event.url, type = detected, queuedTitle = null) }
+                schedulePreview(event.url)
                 Log.i(TAG, "consumed shared url (${detected.name}): ${event.url}")
             }
         }
     }
 
-    private fun waitForEngine() {
+    private suspend fun waitForEngine() {
         while (!RuntimeManager.initialized) {
             val error = RuntimeManager.initError
             if (error != null) {
                 _state.update { s -> s.copy(engineError = error.message ?: error.toString()) }
                 return
             }
-            Thread.sleep(250)
+            delay(250)
         }
         _state.update { it.copy(engineReady = true, engineError = null) }
     }
 
     fun setUrl(value: String) {
         _state.update { it.copy(url = value, queuedTitle = null) }
+        schedulePreview(value)
+    }
+
+    private var previewJob: Job? = null
+
+    /** Debounced yt-dlp metadata fetch; a failed preview never blocks downloading. */
+    private fun schedulePreview(url: String) {
+        previewJob?.cancel()
+        if (!url.startsWith("http", ignoreCase = true) ||
+            CommandBuilder.detectType(url) == DownloadType.IMAGE
+        ) {
+            _state.update { it.copy(preview = PreviewState.Idle) }
+            return
+        }
+        previewJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(600)                                   // debounce typing
+            _state.update { it.copy(preview = PreviewState.Loading) }
+            try {
+                val cookie = appContainer.cookiesRepository.getCookieFilePathOrNull()
+                val meta = RuntimeManager.runKillable { pid -> MetadataFetcher.fetch(url, cookie, pid) }
+                Log.i(TAG, "preview ready: ${meta.title}")
+                _state.update {
+                    it.copy(
+                        preview = PreviewState.Ready(meta),
+                        type = if (meta.isGallery) DownloadType.GALLERY else it.type,
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val f = FriendlyError.classify(e.message ?: e.toString())
+                Log.w(TAG, "preview failed: ${f.kind}", e)
+                _state.update { it.copy(preview = PreviewState.Failed(f.kind, f.technical)) }
+            }
+        }
     }
 
     fun setType(value: DownloadType) = _state.update { it.copy(type = value, queuedTitle = null) }
@@ -94,10 +144,12 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
         val url = s.url.trim()
         if (url.isEmpty()) return
 
+        val previewMeta = (s.preview as? PreviewState.Ready)?.meta
+
         viewModelScope.launch(Dispatchers.IO) {
             val type = if (urlIsImage(url) && s.type == DownloadType.VIDEO) DownloadType.IMAGE else s.type
             val settings = appContainer.settingsStore.current()
-            val title = CommandBuilder.guessTitle(url)
+            val title = previewMeta?.title ?: CommandBuilder.guessTitle(url)
             val container = when (type) {
                 DownloadType.VIDEO -> s.container
                 DownloadType.AUDIO -> s.audioFormat
@@ -110,9 +162,13 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
                 container = container,
                 quality = s.quality,
                 bitrate = s.audioBitrate,
+                thumbnailUrl = previewMeta?.thumbnail,
+                uploader = previewMeta?.uploader,
+                durationSec = previewMeta?.durationSec,
             )
             DownloadScheduler.enqueue(appContainer.appContext, id)
-            _state.update { it.copy(queuedTitle = title, url = "") }
+            previewJob?.cancel()
+            _state.update { it.copy(queuedTitle = title, url = "", preview = PreviewState.Idle) }
             Log.i(TAG, "queued download $id [$type] $url")
         }
     }

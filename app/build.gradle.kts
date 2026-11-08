@@ -151,5 +151,7 @@ dependencies {
     // implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
+    // android.jar's org.json is a stub in JVM tests; the real artifact parses for real
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.kotlinx.coroutines.test)
 }

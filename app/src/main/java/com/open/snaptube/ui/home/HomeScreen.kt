@@ -164,7 +164,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Fact
                 PrimaryButton(
                     text = stringResource(R.string.download),
                     onClick = viewModel::queueDownload,
-                    enabled = state.url.isNotBlank() && state.engineReady,
+                    enabled = state.url.isNotBlank(),  // engine wait happens in the worker; the row shows "Getting ready…"
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
