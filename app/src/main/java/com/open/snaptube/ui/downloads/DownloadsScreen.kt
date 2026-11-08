@@ -1,22 +1,41 @@
 package com.open.snaptube.ui.downloads
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,14 +43,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.open.snaptube.R
 import com.open.snaptube.data.local.DownloadItemEntity
 import com.open.snaptube.domain.model.DownloadStatus
-import com.open.snaptube.ui.components.AppTopBar
+import com.open.snaptube.domain.model.DownloadType
+import com.open.snaptube.ui.components.DepthCard
+import com.open.snaptube.ui.components.EmptyState
+import com.open.snaptube.ui.components.IconBadge
+import com.open.snaptube.ui.components.ScreenHeader
+import com.open.snaptube.ui.components.StatusChip
+import com.open.snaptube.ui.theme.DepthTheme
+import com.open.snaptube.ui.theme.Radius
+import com.open.snaptube.ui.theme.Spacing
+import com.open.snaptube.ui.theme.tabular
+import com.open.snaptube.ui.theme.trough
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,10 +72,10 @@ fun DownloadsScreen(viewModel: DownloadsViewModel = viewModel(factory = Download
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(
+        ScreenHeader(
             title = stringResource(R.string.tab_downloads),
-            chip = {
-                if (downloads.any { it.status in listOf(DownloadStatus.DONE, DownloadStatus.ERROR, DownloadStatus.CANCELLED) }) {
+            trailing = {
+                if (downloads.any { it.status in FinishedStatuses }) {
                     TextButton(onClick = viewModel::clearFinished) {
                         Text(stringResource(R.string.clear_finished))
                     }
@@ -53,20 +84,18 @@ fun DownloadsScreen(viewModel: DownloadsViewModel = viewModel(factory = Download
         )
 
         if (downloads.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(stringResource(R.string.downloads_empty), style = MaterialTheme.typography.bodyLarge)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    icon = Icons.Filled.Download,
+                    title = stringResource(R.string.downloads_empty_title),
+                    body = stringResource(R.string.downloads_empty_body),
+                )
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 items(downloads, key = { it.id }) { item ->
                     DownloadRow(
@@ -82,7 +111,9 @@ fun DownloadsScreen(viewModel: DownloadsViewModel = viewModel(factory = Download
     }
 }
 
-private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+private val FinishedStatuses = listOf(DownloadStatus.DONE, DownloadStatus.ERROR, DownloadStatus.CANCELLED)
+
+private val dateFormat = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault())
 
 @Composable
 private fun DownloadRow(
@@ -92,65 +123,164 @@ private fun DownloadRow(
     onDelete: () -> Unit,
     onOpen: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    DepthCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(enabled = item.status == DownloadStatus.DONE, onClick = onOpen)
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                IconBadge(typeIcon(item.type))
+                Column(Modifier.weight(1f)) {
                     Text(
                         item.title,
                         style = MaterialTheme.typography.titleSmall,
+                        color = DepthTheme.colors.text,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         "${item.type.name.lowercase()} · ${dateFormat.format(Date(item.createdAt))}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
+                        color = DepthTheme.colors.textFaint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                when (item.status) {
-                    DownloadStatus.QUEUED, DownloadStatus.ACTIVE ->
-                        IconButton(onClick = onCancel) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel))
-                        }
-                    DownloadStatus.ERROR, DownloadStatus.CANCELLED, DownloadStatus.DONE ->
-                        IconButton(onClick = onRetry) {
-                            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.retry))
-                        }
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
-                }
+                StatusChip(
+                    text = statusLabel(item.status),
+                    color = statusColor(item.status),
+                )
             }
 
             when (item.status) {
-                DownloadStatus.ACTIVE -> {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                DownloadStatus.QUEUED, DownloadStatus.ACTIVE -> {
+                    IndeterminateTrack()
                 }
                 DownloadStatus.DONE -> {
-                    Text(
-                        item.outputPath ?: "",
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                    )
+                    item.outputPath?.let { path ->
+                        Text(
+                            fileLabel(path),
+                            style = MaterialTheme.typography.bodySmall.tabular(),
+                            color = DepthTheme.colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 DownloadStatus.ERROR -> {
                     Text(
                         item.error ?: "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = DepthTheme.colors.danger,
                         maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                else -> Unit
+                DownloadStatus.CANCELLED -> Unit
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Box(Modifier.weight(1f))
+                when (item.status) {
+                    DownloadStatus.QUEUED, DownloadStatus.ACTIVE ->
+                        RowAction(Icons.Filled.Close, stringResource(R.string.cancel), onCancel)
+                    DownloadStatus.DONE ->
+                        RowAction(Icons.Filled.Refresh, stringResource(R.string.retry), onRetry)
+                    DownloadStatus.ERROR, DownloadStatus.CANCELLED ->
+                        RowAction(Icons.Filled.Refresh, stringResource(R.string.retry), onRetry)
+                }
+                RowAction(Icons.Filled.Delete, stringResource(R.string.delete), onDelete)
             }
         }
     }
 }
+
+/** Contained circular icon action — same shape/size for every row action, right-aligned. */
+@Composable
+private fun RowAction(icon: ImageVector, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .trough(CircleShape, DepthTheme.colors.inset),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = description,
+                tint = DepthTheme.colors.textMuted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** Progress inside a sunken track — fill animates so the wait reads as movement, not a freeze. */
+@Composable
+private fun IndeterminateTrack() {
+    val transition = rememberInfiniteTransition(label = "download-progress")
+    val shift by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shift",
+    )
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(Radius.pill))
+            .background(DepthTheme.colors.inset),
+    ) {
+        val trackWidth = maxWidth
+        val barWidth = trackWidth * 0.35f
+        val travel = trackWidth + barWidth
+        val progress = (shift + 1f) / 2f
+        Box(
+            modifier = Modifier
+                .width(barWidth)
+                .height(6.dp)
+                .graphicsLayer {
+                    translationX = -barWidth.toPx() + travel.toPx() * progress
+                }
+                .background(DepthTheme.colors.accent, RoundedCornerShape(Radius.pill)),
+        )
+    }
+}
+
+@Composable
+private fun statusLabel(status: DownloadStatus): String = when (status) {
+    DownloadStatus.QUEUED -> stringResource(R.string.status_queued)
+    DownloadStatus.ACTIVE -> stringResource(R.string.status_active)
+    DownloadStatus.DONE -> stringResource(R.string.status_done)
+    DownloadStatus.ERROR -> stringResource(R.string.status_error)
+    DownloadStatus.CANCELLED -> stringResource(R.string.status_cancelled)
+}
+
+@Composable
+private fun statusColor(status: DownloadStatus) = when (status) {
+    DownloadStatus.QUEUED -> DepthTheme.colors.textFaint
+    DownloadStatus.ACTIVE -> DepthTheme.colors.accent
+    DownloadStatus.DONE -> DepthTheme.colors.success
+    DownloadStatus.ERROR -> DepthTheme.colors.danger
+    DownloadStatus.CANCELLED -> DepthTheme.colors.textFaint
+}
+
+private fun typeIcon(type: DownloadType): ImageVector = when (type) {
+    DownloadType.VIDEO -> Icons.Filled.Movie
+    DownloadType.AUDIO -> Icons.Filled.MusicNote
+    DownloadType.IMAGE -> Icons.Filled.Image
+    DownloadType.GALLERY -> Icons.Filled.PhotoLibrary
+}
+
+private fun fileLabel(path: String): String =
+    path.substringAfterLast('/').substringAfterLast('\\')

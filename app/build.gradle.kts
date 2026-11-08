@@ -58,6 +58,11 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            // Emulator system images are x86_64; all three bundled runtime AARs ship that ABI.
+            // Debug-only so the release APK stays arm64-only and small.
+            ndk {
+                abiFilters += listOf("x86_64")
+            }
         }
         release {
             isMinifyEnabled = true

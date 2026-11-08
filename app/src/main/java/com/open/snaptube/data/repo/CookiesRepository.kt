@@ -36,16 +36,34 @@ class CookiesRepository(private val context: Context, private val cookieDao: Coo
     }
 
     /**
+     * Stores cookies harvested from an in-app WebView login (one row per site host). Re-login
+     * to the same host refreshes the row's content and re-enables it.
+     */
+    suspend fun saveLoginCookies(host: String, content: String, description: String) {
+        val existing = cookieDao.getByUrl(host)
+        if (existing != null) {
+            cookieDao.updateContent(existing.id, content, description, enabled = true)
+            Log.i(TAG, "login cookies refreshed for '$host' (updated row ${existing.id})")
+        } else {
+            cookieDao.insert(CookieItemEntity(url = host, content = content, description = description))
+            Log.i(TAG, "login cookies saved for '$host' (new row)")
+        }
+        updateCookieFile()
+    }
+
+    /**
      * Rewrites the merged cookies file in cache from all enabled cookie entries.
      * Must run before every download that might need cookies, since enabling/disabling
      * is reflected here.
      */
     fun updateCookieFile() {
         val cookies = kotlinx.coroutines.runBlocking { cookieDao.getAllEnabled() }
-        val cookieTXT = StringBuilder(cookieHeader)
+        val cookieTXT = StringBuilder(cookieHeader).append('\n')
+        val seen = HashSet<String>()
         cookies.forEach { item ->
-            item.content.lines().forEach { line ->
-                if (!cookieTXT.contains(line)) cookieTXT.append(line)
+            item.content.lines().forEach { raw ->
+                val line = raw.trimEnd('\r')
+                if (line.isNotBlank() && seen.add(line)) cookieTXT.append(line).append('\n')
             }
         }
         val file = File(context.cacheDir, COOKIE_FILE_NAME)

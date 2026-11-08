@@ -1,41 +1,63 @@
 package com.open.snaptube.ui.cookies
 
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.open.snaptube.R
-import com.open.snaptube.ui.components.AppTopBar
+import com.open.snaptube.data.local.CookieItemEntity
+import com.open.snaptube.ui.components.DepthCard
+import com.open.snaptube.ui.components.EmptyState
+import com.open.snaptube.ui.components.IconBadge
+import com.open.snaptube.ui.components.ScreenHeader
+import com.open.snaptube.ui.theme.DepthTheme
+import com.open.snaptube.ui.theme.Spacing
 
 @Composable
-fun CookiesScreen(viewModel: CookiesViewModel = viewModel(factory = CookiesViewModel.Factory)) {
+fun CookiesScreen(
+    onOpenLogin: (String) -> Unit = {},
+    viewModel: CookiesViewModel = viewModel(factory = CookiesViewModel.Factory),
+) {
     val cookies by viewModel.cookies.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showLoginDialog by rememberSaveable { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -47,15 +69,15 @@ fun CookiesScreen(viewModel: CookiesViewModel = viewModel(factory = CookiesViewM
                     viewModel.importCookieFile(uri.lastPathSegment ?: "cookies.txt", content)
                 } ?: error("could not open $uri")
             }.onFailure {
-                android.util.Log.e("CookiesScreen", "cookie import failed", it)
+                Log.e("CookiesScreen", "cookie import failed", it)
             }
         }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(
+        ScreenHeader(
             title = stringResource(R.string.tab_cookies),
-            chip = {
+            trailing = {
                 if (cookies.isNotEmpty()) {
                     TextButton(onClick = viewModel::clearAll) {
                         Text(stringResource(R.string.clear_all))
@@ -66,55 +88,169 @@ fun CookiesScreen(viewModel: CookiesViewModel = viewModel(factory = CookiesViewM
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             Text(
                 stringResource(R.string.cookies_hint),
                 style = MaterialTheme.typography.bodySmall,
+                color = DepthTheme.colors.textMuted,
+                modifier = Modifier.padding(horizontal = Spacing.xs),
             )
-            Button(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-                Text(stringResource(R.string.import_cookies))
-            }
-        }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(cookies, key = { it.id }) { item ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
+            // grouped action card: the two ways to get cookies onto the device
+            DepthCard {
+                Column {
+                    ActionRow(
+                        icon = Icons.Filled.FileUpload,
+                        title = stringResource(R.string.import_cookies),
+                        subtitle = stringResource(R.string.import_cookies_subtitle),
+                        onClick = { importLauncher.launch(arrayOf("*/*")) },
+                    )
+                    Box(
+                        Modifier
+                            .padding(start = 64.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(vertical = 8.dp),
-                        ) {
-                            Text(item.url, style = MaterialTheme.typography.titleSmall)
-                            if (item.description.isNotBlank()) {
-                                Text(
-                                    item.description,
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = item.enabled,
-                            onCheckedChange = { viewModel.setEnabled(item.id, it) },
+                            .height(1.dp)
+                            .background(DepthTheme.colors.hairline),
+                    )
+                    ActionRow(
+                        icon = Icons.AutoMirrored.Filled.Login,
+                        title = stringResource(R.string.login_to_site),
+                        subtitle = stringResource(R.string.login_to_site_subtitle),
+                        onClick = { showLoginDialog = true },
+                    )
+                }
+            }
+
+            if (cookies.isEmpty()) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        icon = Icons.Filled.FileUpload,
+                        title = stringResource(R.string.cookies_empty_title),
+                        body = stringResource(R.string.cookies_empty_body),
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    cookies.forEach { item ->
+                        CookieRow(
+                            item = item,
+                            onToggle = { viewModel.setEnabled(item.id, it) },
+                            onDelete = { viewModel.delete(item) },
                         )
-                        IconButton(onClick = { viewModel.delete(item) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
-                        }
                     }
                 }
             }
         }
     }
+
+    if (showLoginDialog) {
+        LoginUrlDialog(
+            onDismiss = { showLoginDialog = false },
+            onConfirm = { url ->
+                showLoginDialog = false
+                onOpenLogin(url)
+            },
+        )
+    }
 }
+
+/** One tappable action inside the grouped card: contained icon, title, quiet subtitle. */
+@Composable
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        IconBadge(icon)
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = DepthTheme.colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = DepthTheme.colors.textMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** A logged-in site: letter tile, host, optional description, enable switch, delete. */
+@Composable
+private fun CookieRow(
+    item: CookieItemEntity,
+    onToggle: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+) {
+    DepthCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(DepthTheme.colors.accentSoft, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    hostLabel(item.url).take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = DepthTheme.colors.onAccentSoft,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    hostLabel(item.url),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = DepthTheme.colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.description.isNotBlank()) {
+                    Text(
+                        item.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DepthTheme.colors.textFaint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Switch(checked = item.enabled, onCheckedChange = onToggle)
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = DepthTheme.colors.textFaint,
+                )
+            }
+        }
+    }
+}
+
+/** "https://www.instagram.com/x" -> "instagram.com" for the row title / letter tile. */
+private fun hostLabel(url: String): String =
+    url.removePrefix("https://").removePrefix("http://").substringBefore('/').removePrefix("www.")
