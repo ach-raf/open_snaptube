@@ -60,6 +60,10 @@ object MetadataFetcher {
             addOption("--no-warnings")
             addOption("--skip-download")
             addOption("--socket-timeout", "15")
+            // Instagram image entries raise "no video formats" and fail the whole run with
+            // exit 1 even under --flat-playlist - without this flag the JSON is lost and
+            // galleries can never be detected (isGallery) nor image posts auto-typed.
+            addOption("--ignore-no-formats-error")
             if (!cookieFile.isNullOrBlank()) addOption("--cookies", cookieFile)
         }
         val resp = RuntimeManager.execute(r, processId = processId)

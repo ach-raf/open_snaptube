@@ -27,10 +27,41 @@ object CommandBuilder {
 
     private val IMAGE_EXT_REGEX = Regex("""\.(jpe?g|png|webp|gif|avif|bmp|tiff?)([?#].*)?$""", RegexOption.IGNORE_CASE)
 
+    /** Post/reel/tv permalinks — the only Instagram URLs whose images the shim applies to. */
+    private val INSTAGRAM_POST_URL_REGEX = Regex(
+        """^https?://(?:www\.|m\.)?instagram\.com/(?:p|reel|tv)/[A-Za-z0-9_-]+""",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** Best-effort type detection from the URL shape; the user can always override in the UI. */
     fun detectType(url: String): DownloadType = when {
         IMAGE_EXT_REGEX.containsMatchIn(url) -> DownloadType.IMAGE
         else -> DownloadType.VIDEO
+    }
+
+    /** Instagram post permalinks: their image posts have no yt-dlp formats at all (wontfix
+     *  upstream), so IMAGE/GALLERY downloads run through the thumbnail shim instead. */
+    fun isInstagramPostUrl(url: String): Boolean = INSTAGRAM_POST_URL_REGEX.containsMatchIn(url.trim())
+
+    /**
+     * True when the item must go through the Instagram image shim: yt-dlp refuses image posts
+     * ("There is no video in this post"; maintainer-ruled wontfix), the full-resolution image is
+     * only exposed as the post thumbnail. Such runs ALWAYS exit non-zero even when every file
+     * was written — DownloadWorker tolerates that for exactly this route.
+     */
+    fun usesImageShim(item: DownloadItemEntity): Boolean =
+        isInstagramPostUrl(item.url) && (item.type == DownloadType.IMAGE || item.type == DownloadType.GALLERY)
+
+    /**
+     * Auto-resolves the download type from preview metadata. Galleries (playlist with entries)
+     * become GALLERY; an Instagram post whose preview exposed no video formats is an image
+     * post (the extractor refuses images as formats, wontfix upstream) and becomes IMAGE, so
+     * it runs the thumbnail shim instead of a guaranteed-to-fail video format selector.
+     */
+    fun resolveAutoType(url: String, current: DownloadType, isGallery: Boolean, hasVideoFormats: Boolean): DownloadType = when {
+        isGallery -> DownloadType.GALLERY
+        current == DownloadType.VIDEO && isInstagramPostUrl(url) && !hasVideoFormats -> DownloadType.IMAGE
+        else -> current
     }
 
     fun buildRequest(
@@ -63,8 +94,8 @@ object CommandBuilder {
         when (item.type) {
             DownloadType.VIDEO -> buildVideo(request, item)
             DownloadType.AUDIO -> buildAudio(request, item)
-            DownloadType.IMAGE -> buildImage(request)
-            DownloadType.GALLERY -> buildGallery(request)
+            DownloadType.IMAGE -> buildImage(request, isInstagramPostUrl(item.url))
+            DownloadType.GALLERY -> buildGallery(request, isInstagramPostUrl(item.url))
         }
 
         return request
@@ -105,18 +136,31 @@ object CommandBuilder {
         request.addOption("-o", OUTPUT_TEMPLATE)
     }
 
-    private fun buildImage(request: YTDLRequest) {
+    private fun buildImage(request: YTDLRequest, isInstagramPost: Boolean) {
         // No format selection: the generic extractor exposes the image as the only format,
         // any -f bv/ba style selector would either miss it or degrade the fallback chain.
         // No metadata/thumbnail post-processing: images ARE the thumbnail.
         request.addOption("--no-playlist")
+        if (isInstagramPost) addInstagramImageShimArgs(request)
         request.addOption("-o", OUTPUT_TEMPLATE)
     }
 
-    private fun buildGallery(request: YTDLRequest) {
+    private fun buildGallery(request: YTDLRequest, isInstagramPost: Boolean) {
         // playlists must be allowed, otherwise only the first image of a gallery is grabbed
         request.addOption("--yes-playlist")
+        if (isInstagramPost) addInstagramImageShimArgs(request)
         request.addOption("-o", GALLERY_OUTPUT_TEMPLATE)
+    }
+
+    /**
+     * The Instagram image shim: image posts/carousels expose their full-resolution images only
+     * as thumbnails, so download them via --write-thumbnail and let the tolerated error exit
+     * happen (see [usesImageShim]). jpg conversion only kicks in when Instagram serves webp.
+     */
+    private fun addInstagramImageShimArgs(request: YTDLRequest) {
+        request.addOption("--ignore-no-formats-error")
+        request.addOption("--write-thumbnail")
+        request.addOption("--convert-thumbnails", "jpg")
     }
 
     /** Stable display title for an item before yt-dlp told us the real one. */

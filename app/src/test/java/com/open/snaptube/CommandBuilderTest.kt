@@ -78,6 +78,96 @@ class CommandBuilderTest {
     }
 
     @Test
+    fun `instagram post url matcher`() {
+        assertTrue(CommandBuilder.isInstagramPostUrl("https://www.instagram.com/p/DffYUlsDnQ1/"))
+        assertTrue(CommandBuilder.isInstagramPostUrl("https://instagram.com/reel/De7PmTIupS_/"))
+        assertTrue(CommandBuilder.isInstagramPostUrl("http://m.instagram.com/tv/abc123"))
+        assertTrue(CommandBuilder.isInstagramPostUrl("https://www.instagram.com/p/DcvzGw9xFWb?utm=x"))
+        assertFalse("explore pages are not posts", CommandBuilder.isInstagramPostUrl("https://www.instagram.com/explore/tags/kotlin/"))
+        assertFalse(CommandBuilder.isInstagramPostUrl("https://www.instagram.com/accounts/login/"))
+        assertFalse(CommandBuilder.isInstagramPostUrl("https://youtube.com/watch?v=abc"))
+    }
+
+    @Test
+    fun `instagram image post uses the thumbnail shim`() {
+        val url = "https://www.instagram.com/p/DcvzGw9xFWb/"
+        val cmd = args(CommandBuilder.buildRequest(item(url = url, type = DownloadType.IMAGE), "/tmp/dl", null))
+        assertTrue(cmd.contains("--ignore-no-formats-error"))
+        assertTrue(cmd.contains("--write-thumbnail"))
+        assertTrue("jpg conversion expected", cmd.contains("--convert-thumbnails") && cmd.contains("jpg"))
+        assertFalse("shim image download must not pass -f", cmd.contains("-f"))
+        assertFalse("shim image download must not pass -x", cmd.contains("-x"))
+        assertTrue(cmd.contains("--no-playlist"))
+        assertTrue(CommandBuilder.usesImageShim(item(url = url, type = DownloadType.IMAGE)))
+    }
+
+    @Test
+    fun `instagram gallery post uses the thumbnail shim with playlist numbering`() {
+        val url = "https://www.instagram.com/p/DffYUlsDnQ1/"
+        val cmd = args(CommandBuilder.buildRequest(item(url = url, type = DownloadType.GALLERY), "/tmp/dl", null))
+        assertTrue(cmd.contains("--ignore-no-formats-error"))
+        assertTrue(cmd.contains("--write-thumbnail"))
+        assertTrue(cmd.contains("--yes-playlist"))
+        val o = cmd[cmd.indexOf("-o") + 1]
+        assertTrue("gallery output should stay numbered, got $o", o.contains("%(playlist_index)s"))
+        assertTrue(CommandBuilder.usesImageShim(item(url = url, type = DownloadType.GALLERY)))
+    }
+
+    @Test
+    fun `non instagram image download keeps the plain generic path`() {
+        val cmd = args(CommandBuilder.buildRequest(item(url = "https://site.com/pic.png", type = DownloadType.IMAGE), "/tmp/dl", null))
+        assertFalse(cmd.contains("--ignore-no-formats-error"))
+        assertFalse(cmd.contains("--write-thumbnail"))
+        assertFalse(
+            "non-instagram item must not use the shim",
+            CommandBuilder.usesImageShim(item(url = "https://site.com/pic.png", type = DownloadType.IMAGE)),
+        )
+    }
+
+    @Test
+    fun `instagram video reel keeps the normal video path`() {
+        val url = "https://www.instagram.com/reel/De7PmTIupS_/"
+        val cmd = args(CommandBuilder.buildRequest(item(url = url, type = DownloadType.VIDEO), "/tmp/dl", null))
+        assertTrue(cmd.contains("-f"))
+        assertFalse(cmd.contains("--ignore-no-formats-error"))
+        assertFalse(
+            "video reels must not use the shim",
+            CommandBuilder.usesImageShim(item(url = url, type = DownloadType.VIDEO)),
+        )
+    }
+
+    @Test
+    fun `auto type follows preview metadata`() {
+        val post = "https://www.instagram.com/p/DffYUlsDnQ1/"
+        val reel = "https://www.instagram.com/reel/De7PmTIupS_/"
+        // carousel: playlist with entries wins over everything
+        assertEquals(
+            DownloadType.GALLERY,
+            CommandBuilder.resolveAutoType(post, DownloadType.VIDEO, isGallery = true, hasVideoFormats = false),
+        )
+        // image post: no video formats on an instagram post URL
+        assertEquals(
+            DownloadType.IMAGE,
+            CommandBuilder.resolveAutoType(post, DownloadType.VIDEO, isGallery = false, hasVideoFormats = false),
+        )
+        // video post/reel: formats present, stays VIDEO
+        assertEquals(
+            DownloadType.VIDEO,
+            CommandBuilder.resolveAutoType(reel, DownloadType.VIDEO, isGallery = false, hasVideoFormats = true),
+        )
+        // non-instagram URLs are never auto-switched to IMAGE
+        assertEquals(
+            DownloadType.VIDEO,
+            CommandBuilder.resolveAutoType("https://youtube.com/watch?v=abc", DownloadType.VIDEO, isGallery = false, hasVideoFormats = false),
+        )
+        // a user-picked type is kept
+        assertEquals(
+            DownloadType.AUDIO,
+            CommandBuilder.resolveAutoType(post, DownloadType.AUDIO, isGallery = false, hasVideoFormats = false),
+        )
+    }
+
+    @Test
     fun `cookies file is passed only when provided`() {
         val withCookies = args(CommandBuilder.buildRequest(item(), "/tmp/dl", "/cache/cookies.txt"))
         assertTrue(withCookies.contains("--cookies") && withCookies.contains("/cache/cookies.txt"))
