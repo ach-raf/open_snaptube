@@ -179,7 +179,9 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
     }
 
     fun setUrl(value: String) {
-        _state.update { it.copy(url = value, queuedTitle = null) }
+        // type is per-URL: reset to the default so a previously detected IMAGE/GALLERY never
+        // leaks into a different URL pasted afterwards; the preview re-resolves it
+        _state.update { it.copy(url = value, queuedTitle = null, type = DownloadType.VIDEO) }
         if (value.isBlank()) _state.update { it.copy(availableHeights = emptyList()) }
         schedulePreview(value)
     }
@@ -201,11 +203,11 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             try {
                 val cookie = appContainer.cookiesRepository.getCookieFilePathOrNull()
                 val meta = RuntimeManager.runKillable { pid -> MetadataFetcher.fetch(url, cookie, pid) }
-                Log.i(TAG, "preview ready: ${meta.title} heights=${meta.availableHeights}")
+                Log.i(TAG, "preview ready: ${meta.title} heights=${meta.availableHeights} gallery=${meta.isGallery}")
                 _state.update {
                     it.copy(
                         preview = PreviewState.Ready(meta),
-                        type = if (meta.isGallery) DownloadType.GALLERY else it.type,
+                        type = CommandBuilder.resolveAutoType(url, it.type, meta.isGallery, meta.availableHeights.isNotEmpty()),
                         availableHeights = meta.availableHeights,
                     )
                 }
