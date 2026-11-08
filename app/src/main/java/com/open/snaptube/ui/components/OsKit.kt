@@ -29,11 +29,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,7 +68,6 @@ import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
 import com.open.snaptube.ui.theme.raised
 import com.open.snaptube.ui.theme.sunk
-import kotlinx.coroutines.delay
 
 /** True when the user disabled system animations — motion must respect that. */
 @Composable
@@ -549,57 +544,15 @@ fun ArtworkThumb(
 
 /* ===================== feedback ===================== */
 
-/** Simple toast state — one text, auto-clears (2.4s). */
-class ToastState {
-    var text by mutableStateOf<String?>(null)
-        private set
-
-    fun show(message: String) {
-        text = message
-    }
-
-    fun clear() {
-        text = null
-    }
-}
-
-@Composable
-fun rememberToastState(): ToastState {
-    val state = remember { ToastState() }
-    LaunchedEffect(state.text) {
-        state.text?.let {
-            delay(2400)
-            state.clear()
-        }
-    }
-    return state
-}
+// The hand-rolled ToastState/Toast (a per-screen 2.4s delay timer) is gone: every transient
+// message now goes through UiMessenger (AppContainer singleton) on the stock Material3
+// SnackbarHostState — correct queueing/timing that survives tab switches and rotation.
 
 /** Ink that reads on the abyss surface (dark coffee in light mode, near-white in dark). */
 @Composable
 private fun onAbyss(): Color {
     val t = Tokens.t
     return if (t.isDark) t.text else t.bg
-}
-
-/** Abyss capsule toast (deep coffee / deep violet), docked above the tab bar. */
-@Composable
-fun Toast(state: ToastState, modifier: Modifier = Modifier) {
-    state.text?.let { message ->
-        Box(
-            modifier = modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Tokens.t.abyss)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-            ) {
-                Text(message, style = AppType.semibold14, color = onAbyss(), maxLines = 2)
-            }
-        }
-    }
 }
 
 /** Snackbar as the same abyss capsule, with an accent action (Undo). */

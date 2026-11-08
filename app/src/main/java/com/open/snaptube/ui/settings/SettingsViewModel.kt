@@ -29,10 +29,13 @@ data class AccountUi(
     val signed: Boolean,
 )
 
+/** Engine "Check now" outcome — the screen maps it to localized strings (no hardcoded copy). */
+enum class EngineUpdateOutcome { UP_TO_DATE, UPDATED, FAILED }
+
 data class SettingsUiState(
     val settings: DownloadSettings? = null,
     val engineReady: Boolean = RuntimeManager.initialized,
-    val updateMessage: String? = null,
+    val updateOutcome: EngineUpdateOutcome? = null,
     val updating: Boolean = false,
     val autoUpdate: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
@@ -98,10 +101,10 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
         container.settingsStore.setThemeMode(mode)
     }
 
-    /** "Check for updates now" — same engine-update path as before; result surfaces as a toast. */
+    /** "Check for updates now" — same engine-update path as before; result surfaces as a message. */
     fun checkForUpdates() {
         viewModelScope.launch(Dispatchers.IO) {
-            _state.update { it.copy(updating = true, updateMessage = null) }
+            _state.update { it.copy(updating = true, updateOutcome = null) }
             try {
                 val result = RuntimeManager.updateYTDL(app)
                 container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
@@ -109,10 +112,10 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
                 _state.update {
                     it.copy(
                         updating = false,
-                        updateMessage = when (result) {
-                            UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp is up to date"
-                            UpdateStatus.DONE -> "yt-dlp updated"
-                            null -> "yt-dlp is up to date"
+                        updateOutcome = when (result) {
+                            UpdateStatus.ALREADY_UP_TO_DATE -> EngineUpdateOutcome.UP_TO_DATE
+                            UpdateStatus.DONE -> EngineUpdateOutcome.UPDATED
+                            null -> EngineUpdateOutcome.UP_TO_DATE
                         },
                     )
                 }
@@ -120,13 +123,13 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "yt-dlp update failed", e)
                 container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
-                _state.update { it.copy(updating = false, updateMessage = "update failed: ${e.message ?: e}") }
+                _state.update { it.copy(updating = false, updateOutcome = EngineUpdateOutcome.FAILED) }
             }
         }
     }
 
-    fun consumeUpdateMessage() {
-        _state.update { it.copy(updateMessage = null) }
+    fun consumeUpdateOutcome() {
+        _state.update { it.copy(updateOutcome = null) }
     }
 
     /** Removes every saved cookie row for one site (confirm-gated in the screen). */

@@ -44,12 +44,11 @@ import com.open.snaptube.ui.components.Pill
 import com.open.snaptube.ui.components.PanelSep
 import com.open.snaptube.ui.components.Segmented
 import com.open.snaptube.ui.components.Toggle
-import com.open.snaptube.ui.components.Toast
 import com.open.snaptube.ui.components.IconTile
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SiteGlyph
-import com.open.snaptube.ui.components.rememberToastState
+import com.open.snaptube.ui.components.UiMessenger
 import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.ThemeMode
 import com.open.snaptube.ui.theme.Tokens
@@ -61,21 +60,31 @@ import com.open.snaptube.ui.theme.Tokens
  */
 @Composable
 fun SettingsScreen(
+    messenger: UiMessenger,
     onBack: () -> Unit = {},
     onOpenLogin: (String?) -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
-    val toast = rememberToastState()
     val context = LocalContext.current
     var confirmSignOut by remember { mutableStateOf<AccountUi?>(null) }
 
-    // engine update results surface as a toast (mockup: "yt-dlp is up to date")
-    LaunchedEffect(state.updateMessage) {
-        state.updateMessage?.let {
-            toast.show(it)
-            viewModel.consumeUpdateMessage()
+    // plain pushed page: the shared message host needs less clearance here than on the tabs
+    LaunchedEffect(Unit) { messenger.bottomOffset = 40.dp }
+
+    // engine update results surface on the shared host (mockup: "yt-dlp is up to date")
+    LaunchedEffect(state.updateOutcome) {
+        state.updateOutcome?.let { outcome ->
+            messenger.show(
+                message = when (outcome) {
+                    EngineUpdateOutcome.UP_TO_DATE -> context.getString(R.string.update_up_to_date)
+                    EngineUpdateOutcome.UPDATED -> context.getString(R.string.update_done)
+                    EngineUpdateOutcome.FAILED -> context.getString(R.string.update_failed)
+                },
+                long = outcome == EngineUpdateOutcome.FAILED,
+            )
+            viewModel.consumeUpdateOutcome()
         }
     }
 
@@ -283,13 +292,6 @@ fun SettingsScreen(
                 Spacer(Modifier.height(10.dp))
             }
         }
-
-        Toast(
-            state = toast,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 40.dp),
-        )
     }
 
     confirmSignOut?.let { account ->
@@ -300,7 +302,7 @@ fun SettingsScreen(
             destructive = true,
             onConfirm = {
                 viewModel.removeCookiesForHost(account.key)
-                toast.show(context.getString(R.string.cookies_removed_toast))
+                messenger.show(context.getString(R.string.cookies_removed_toast))
                 confirmSignOut = null
             },
             onDismiss = { confirmSignOut = null },

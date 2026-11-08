@@ -3,9 +3,12 @@ package com.open.snaptube.ui.nav
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -17,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.open.snaptube.OpensnaptubeApp
 import com.open.snaptube.ui.components.AppBottomBar
+import com.open.snaptube.ui.components.AppSnackbarHost
+import com.open.snaptube.ui.components.UiMessenger
 import com.open.snaptube.ui.downloads.DownloadsScreen
 import com.open.snaptube.ui.home.HomeScreen
 import com.open.snaptube.ui.login.LoginActivity
@@ -38,16 +43,31 @@ fun AppNavHost() {
     // jump to Home when something is shared while the user is elsewhere; Home's ViewModel
     // picks the URL up from the same StateFlow (keyed on the event seq)
     val container = (LocalContext.current.applicationContext as OpensnaptubeApp).container
+    val messenger = container.messenger
     val shared by container.sharedUrls.collectAsStateWithLifecycle()
     LaunchedEffect(shared?.seq) {
         if (shared != null) nav.navigateTab(HomeRoute)
     }
+
+    // The app's ONE "Removed | Undo" bar visual. The undo window itself lives in the
+    // messenger singleton (commit timer on the app scope), so this effect only renders:
+    // re-composition (tab switch, rotation) re-shows it and the commit never depends on it.
+    val pendingRemove by messenger.pendingRemove.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingRemove) {
+        if (pendingRemove == null) {
+            messenger.hostState.currentSnackbarData?.dismiss()
+        } else if (messenger.awaitUndoBar() == SnackbarResult.ActionPerformed) {
+            messenger.undo()
+        }
+    }
+
     // No Scaffold bottom bar: each tab screen owns its bottom bar (content -> dock -> bar),
     // so the bar is ALWAYS visible and the keyboard lifts dock + bar together via imePadding.
     Box(modifier = Modifier.fillMaxSize().background(Tokens.t.bg)) {
         NavHost(navController = nav, startDestination = HomeRoute) {
             composable<HomeRoute> {
                 HomeScreen(
+                    messenger = messenger,
                     onOpenHome = { nav.navigateTab(HomeRoute) },
                     onOpenDownloads = { nav.navigateTab(DownloadsRoute) },
                     onOpenSettings = { nav.navigate(SettingsRoute) },
@@ -56,12 +76,14 @@ fun AppNavHost() {
             }
             composable<DownloadsRoute> {
                 DownloadsScreen(
+                    messenger = messenger,
                     onOpenHome = { nav.navigateTab(HomeRoute) },
                     onOpenLogin = { site -> nav.navigate(LoginRoute(site)) },
                 )
             }
             composable<SettingsRoute> {
                 SettingsScreen(
+                    messenger = messenger,
                     onBack = { nav.popBackStack() },
                     onOpenLogin = { site -> nav.navigate(LoginRoute(site)) },
                 )
@@ -70,12 +92,22 @@ fun AppNavHost() {
                 val route = backStackEntry.toRoute<LoginRoute>()
                 val context = LocalContext.current
                 LoginIntroScreen(
+                    messenger = messenger,
                     presetSite = route.site,
                     onBack = { nav.popBackStack() },
                     onOpenWebLogin = { url -> context.startActivity(LoginActivity.intent(context, url)) },
                 )
             }
         }
+
+        // the single transient-message host (snackbars + toasts + the undo bar), floating
+        // above whatever the current screen's bottom chrome is (messenger.bottomOffset)
+        AppSnackbarHost(
+            hostState = messenger.hostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = messenger.bottomOffset),
+        )
     }
 }
 

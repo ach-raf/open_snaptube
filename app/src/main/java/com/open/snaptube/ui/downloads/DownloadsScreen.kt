@@ -25,10 +25,11 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,15 +55,14 @@ import com.open.snaptube.ui.components.Panel
 import com.open.snaptube.ui.components.Pill
 import com.open.snaptube.ui.components.Segmented
 import com.open.snaptube.ui.components.PanelSep
-import com.open.snaptube.ui.components.AppSnackbarHost
 import com.open.snaptube.ui.components.LargeTitle
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SectionHead
+import com.open.snaptube.ui.components.UiMessenger
 import com.open.snaptube.ui.components.hostOf
 import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -79,6 +79,7 @@ private enum class DlFilter { ALL, VIDEOS, AUDIO, IMAGES }
 
 @Composable
 fun DownloadsScreen(
+    messenger: UiMessenger,
     onOpenHome: () -> Unit = {},
     onOpenLogin: (String?) -> Unit = {},
     viewModel: DownloadsViewModel = viewModel(factory = DownloadsViewModel.Factory),
@@ -86,12 +87,13 @@ fun DownloadsScreen(
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(DlFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
-    var pendingRemove by remember { mutableStateOf<Long?>(null) }
+    // rows in their undo window are hidden here but still live in the DB — undo is free
+    val pendingRemove by messenger.pendingRemove.collectAsStateWithLifecycle()
     var confirmClearFinished by remember { mutableStateOf(false) }
     var failAlert by remember { mutableStateOf<DownloadItemEntity?>(null) }
-    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // this screen's bottom chrome (bar) is shorter than Home's dock+bar
+    LaunchedEffect(Unit) { messenger.bottomOffset = 120.dp }
 
     val filtered = remember(downloads, filter, query, pendingRemove) {
         val q = query.trim().lowercase()
@@ -112,23 +114,6 @@ fun DownloadsScreen(
     val done = filtered.filter { it.status == DownloadStatus.DONE }
     val doneAll = downloads.count { it.status == DownloadStatus.DONE }
     val live = downloads.any { it.status == DownloadStatus.ACTIVE }
-
-    fun removeFromList(item: DownloadItemEntity) {
-        pendingRemove = item.id
-        scope.launch {
-            val result = snackbar.showSnackbar(
-                message = context.getString(R.string.removed),
-                actionLabel = context.getString(R.string.undo),
-                duration = androidx.compose.material3.SnackbarDuration.Short,
-            )
-            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                pendingRemove = null // Undo: show the row again
-            } else {
-                viewModel.delete(item.id)
-                pendingRemove = null
-            }
-        }
-    }
 
     val badge = downloads.count {
         it.status == DownloadStatus.ACTIVE || it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR
@@ -219,17 +204,21 @@ fun DownloadsScreen(
                         Panel {
                             active.forEachIndexed { i, item ->
                                 if (i > 0) PanelSep(inset = 106.dp)
-                                SwipeToRemove(
-                                    enabled = item.status != DownloadStatus.ACTIVE && item.status != DownloadStatus.QUEUED,
-                                    onRemove = { removeFromList(item) },
-                                ) {
-                                    DownloadRow(
-                                        item = item,
-                                        onCancel = { viewModel.cancel(item.id) },
-                                        onRetry = { viewModel.retry(item.id) },
-                                        onSignIn = { onOpenLogin(siteKeyOf(item.url)) },
-                                        onDetails = { failAlert = item },
-                                    )
+                                // key per row id: without it a removed row's SwipeToDismissBoxState
+                                // bleeds into the neighbor that inherits its composition slot
+                                key(item.id) {
+                                    SwipeToRemove(
+                                        enabled = item.status != DownloadStatus.ACTIVE && item.status != DownloadStatus.QUEUED,
+                                        onRemove = { messenger.removeWithUndo(item.id) },
+                                    ) {
+                                        DownloadRow(
+                                            item = item,
+                                            onCancel = { viewModel.cancel(item.id) },
+                                            onRetry = { viewModel.retry(item.id) },
+                                            onSignIn = { onOpenLogin(siteKeyOf(item.url)) },
+                                            onDetails = { failAlert = item },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -240,19 +229,21 @@ fun DownloadsScreen(
                         Panel {
                             items.forEachIndexed { i, item ->
                                 if (i > 0) PanelSep(inset = 106.dp)
-                                SwipeToRemove(
-                                    enabled = true,
-                                    onRemove = { removeFromList(item) },
-                                ) {
-                                    DownloadRow(
-                                        item = item,
-                                        onCancel = {},
-                                        onRetry = {},
-                                        onSignIn = {},
-                                        onDetails = {},
-                                        onOpen = { viewModel.openFile(item) },
-                                        onShare = { viewModel.shareFile(item) },
-                                    )
+                                key(item.id) {
+                                    SwipeToRemove(
+                                        enabled = true,
+                                        onRemove = { messenger.removeWithUndo(item.id) },
+                                    ) {
+                                        DownloadRow(
+                                            item = item,
+                                            onCancel = {},
+                                            onRetry = {},
+                                            onSignIn = {},
+                                            onDetails = {},
+                                            onOpen = { viewModel.openFile(item) },
+                                            onShare = { viewModel.shareFile(item) },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -269,13 +260,6 @@ fun DownloadsScreen(
                 onDownloads = {},
             )
         }
-
-        AppSnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 120.dp),
-        )
     }
 
     if (confirmClearFinished) {
