@@ -237,11 +237,11 @@ fun LoginIntroScreen(
                     .fillMaxWidth()
                     .height(50.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(t.accent)
+                    .background(t.important)
                     .clickable { open() },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.login_dialog_open), style = AppType.navTitle, color = t.onAccent)
+                Text(stringResource(R.string.login_dialog_open), style = AppType.navTitle, color = t.onImportant)
             }
             Spacer(Modifier.height(26.dp))
         }

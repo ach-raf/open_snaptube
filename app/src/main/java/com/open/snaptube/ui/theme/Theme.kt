@@ -24,10 +24,13 @@ import androidx.compose.ui.unit.sp
  * read as quality — 4dp grid discipline, restrained type ramp, single accent, grouped content —
  * but the surface language is the house DEPTH system (see Depth.kt) and the colours are ours:
  *
- *  LIGHT "Daylight" — a NEUTRAL crisp canvas #F4F2EE (user verdict on the first cut: the
- *      ivory-mist cast read dirty; identity lives in the accents, not a yellowed ground):
- *      white raised cards, dark-coffee ink #2B2118, CAMEL accent #AF9164 with dark-on-tan
- *      fills, molten-lava #6F1A07 danger, cool silver hairlines.
+ *  LIGHT "Daylight" — a NEUTRAL crisp canvas #F2F3F4 (user verdict on the first cut: the
+ *      ivory-mist cast read dirty; identity lives in the accents, not a yellowed ground —
+ *      and the 2026-11-08 "coffee blue" refinement cooled the neutrals instead: flint
+ *      canvas, coffee-blue ink #222D37, blue-silver hairlines):
+ *      white raised cards, COFFEE-BLUE ink/slate tiers, CAMEL accent #AF9164 for ordinary
+ *      interaction, molten-lava #6F1A07 danger — and TANGERINE #E0752B reserved for the
+ *      important things (primary CTAs, sign-in prompts): one loud hue, used sparingly.
  *  DARK "The Deep" — the ramp's BLUE-TEAL half only (user verdict on the first cut: violet
  *      surfaces/contours everywhere read shit — violet is banned from dark surfaces now).
  *      Canvas #212F45 at the surface; raised cards step UP the water column through
@@ -68,7 +71,7 @@ class AppPalette(
     val text: Color,        // primary ink
     val text2: Color,       // secondary ink  (>= 4.5:1 on worst surface)
     val text3: Color,       // tertiary ink   (>= 4.5:1 on worst surface)
-    val accent: Color,      // THE accent — large fills (buttons, switch tracks)
+    val accent: Color,      // THE accent — ordinary interaction (links, chips, switches)
     val accentText: Color,  // accent as text/thin strokes (contrast-safe grade)
     val accentDeep: Color,  // accent pressed state — one step deeper
     val onAccent: Color,    // ink on accent fills
@@ -77,7 +80,9 @@ class AppPalette(
     val danger: Color,
     val green: Color,       // switch-on fill (house: = accent, not iOS green)
     val red: Color,         // destructive accents, badges
-    val orange: Color,
+    val important: Color,   // tangerine fill — THE important actions (primary CTA, log in)
+    val importantText: Color, // tangerine text grade (>= 4.5:1 on light surfaces)
+    val onImportant: Color, // ink on tangerine fills
     val gray: Color,        // inactive tab tint (>= 4.5:1 — readable, hue-distinct)
     val bar: Color,         // floating bar fill (near-opaque, frosted feel without blur)
     val shadow: Color,      // card shadow
@@ -88,30 +93,32 @@ class AppPalette(
 
 private val Light = AppPalette(
     isDark = false,
-    bg = Color(0xFFF4F2EE),         // crisp neutral, 2% warm — no yellow cast
+    bg = Color(0xFFF2F3F4),         // crisp flint — neutral with the faintest cool cast
     card = Color(0xFFFFFFFF),       // white lift
-    step2 = Color(0xFFFBFAF8),      // panels inside cards
-    step3 = Color(0xFFF7F5F2),      // deepest light chrome
-    abyss = Color(0xFF2B2118),      // dark-coffee surfaces: toasts/snackbars (ink inverted)
-    trough = Color(0xFFE9E6E0),     // sunken neutral
-    fill = Color(0xFFECEAE4),
-    fillHi = Color(0xFFDFDCD4),
-    hairline = Color(0xFFB8BBBD),   // cool silver — crisp edge on the warm-neutral canvas
-    text = Color(0xFF2B2118),       // dark-coffee
-    text2 = Color(0xFF6D655C),      // warm gray  (5.12:1 on canvas)
-    text3 = Color(0xFF746C61),      // lighter gray (4.63:1 on canvas)
+    step2 = Color(0xFFF9FAFB),      // panels inside cards
+    step3 = Color(0xFFF4F6F7),      // deepest light chrome
+    abyss = Color(0xFF1E2933),      // deep coffee-blue: toasts/snackbars (ink inverted)
+    trough = Color(0xFFE3E6E8),     // sunken slate
+    fill = Color(0xFFEAECED),       // coffee-blue neutral fill
+    fillHi = Color(0xFFDDE0E2),     // pressed/selected neutral
+    hairline = Color(0xFFA7B0B6),   // blue-silver edge on the flint canvas
+    text = Color(0xFF222D37),       // deep coffee-blue ink
+    text2 = Color(0xFF5A6671),      // coffee-blue gray (5.29:1 on canvas)
+    text3 = Color(0xFF5C6873),      // lighter slate (4.55:1 worst surface)
     accent = Color(0xFFAF9164),     // camel
-    accentText = Color(0xFF806740), // deep camel  (5.34:1 on white)
+    accentText = Color(0xFF806740), // deep camel  (4.50:1 worst surface)
     accentDeep = Color(0xFF9A7C50), // pressed camel
-    onAccent = Color(0xFF2B2118),   // dark ink ON camel (5.29:1)
+    onAccent = Color(0xFF2B2118),   // dark coffee ink ON camel (5.29:1)
     accentSoft = Color(0x2EAF9164), // camel wash
-    success = Color(0xFF2F7A34),
+    success = Color(0xFF2B7531),    // 4.80:1 worst surface on the cooler fills
     danger = Color(0xFF6F1A07),     // molten-lava
     green = Color(0xFFAF9164),      // switches are camel in daylight
     red = Color(0xFF6F1A07),
-    orange = Color(0xFF9A6100),
-    gray = Color(0xFF6E685C),       // 4.59:1 on the dock, hue-distinct from text2
-    bar = Color(0xE6EBEAE6),        // near-opaque neutral chrome
+    important = Color(0xFFE0752B),      // tangerine — the important actions
+    importantText = Color(0xFFA4520C),  // deep tangerine (4.67:1 worst surface)
+    onImportant = Color(0xFF2E1602),    // dark coffee-orange ink ON tangerine (5.48:1)
+    gray = Color(0xFF616C76),       // 4.52:1 on the dock, hue-distinct from text2
+    bar = Color(0xE6E9ECEE),        // near-opaque flint chrome
     shadow = Color(0x14000000),     // neutral — coffee shadow tinted the old canvas dirty
     heroShadow = Color(0x38000000),
     scrim = Color(0x8C1E1E20),
@@ -141,7 +148,11 @@ private val Dark = AppPalette(
     danger = Color(0xFFFF8A73),
     green = Color(0xFF006466),      // switches are teal in the deep
     red = Color(0xFFFF8A73),
-    orange = Color(0xFFF2B33D),
+    // "important" is a Daylight concept: in the Deep it maps onto the stormy-teal accent,
+    // so dark screens render exactly as before the tangerine refinement.
+    important = Color(0xFF006466),      // = Dark.accent
+    importantText = Color(0xFF4BBDB5),  // = Dark.accentText
+    onImportant = Color(0xFFFFFFFF),    // = Dark.onAccent
     gray = Color(0xFF9DB0C2),       // inactive tabs, >=4.5:1 on the dock
     bar = Color(0xD91B3A4B),        // floating dock, card tone
     shadow = Color(0x00000000),     // tone steps carry depth in dark; no gloss

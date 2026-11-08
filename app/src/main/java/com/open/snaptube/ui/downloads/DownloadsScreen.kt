@@ -457,7 +457,7 @@ private fun DownloadRow(
                         Text(
                             if (login) stringResource(R.string.needs_signin) else kindMessage(kind),
                             style = AppType.body13.copy(lineHeight = 18.sp),
-                            color = if (login) t.accentText else t.danger,
+                            color = if (login) t.importantText else t.danger,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                         Row(
@@ -465,9 +465,9 @@ private fun DownloadRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (login) {
-                                Pill(stringResource(R.string.accounts_log_in), solid = true, onClick = onSignIn)
+                                Pill(stringResource(R.string.accounts_log_in), solid = true, important = true, onClick = onSignIn)
                             } else {
-                                Pill(stringResource(R.string.retry), solid = true, onClick = onRetry)
+                                Pill(stringResource(R.string.retry), solid = true, important = true, onClick = onRetry)
                                 Pill(stringResource(R.string.err_details), onClick = onDetails)
                             }
                         }

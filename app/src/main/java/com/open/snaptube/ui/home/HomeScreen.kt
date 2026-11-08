@@ -449,7 +449,7 @@ private fun QueueRow(
                 },
                 style = AppType.body13,
                 color = when {
-                    login -> t.accentText
+                    login -> t.importantText
                     failed -> t.danger
                     else -> t.text2
                 },
@@ -457,7 +457,7 @@ private fun QueueRow(
             )
         }
         when {
-            login -> Pill(stringResource(R.string.accounts_log_in), onClick = onSignIn)
+            login -> Pill(stringResource(R.string.accounts_log_in), onClick = onSignIn, important = true)
             failed -> Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -612,11 +612,11 @@ private fun FieldDock(
                             .fillMaxWidth()
                             .height(50.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(t.accent)
+                            .background(t.important)
                             .clickable(onClick = onDownload),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.download), style = AppType.navTitle, color = t.onAccent)
+                        Text(stringResource(R.string.download), style = AppType.navTitle, color = t.onImportant)
                     }
                 }
             }
@@ -666,12 +666,12 @@ private fun FieldDock(
                         modifier = Modifier
                             .height(34.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(t.accent)
+                            .background(t.important)
                             .clickable(onClick = onPaste)
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.paste), style = AppType.semibold14.copy(fontSize = 15.sp), color = t.onAccent)
+                        Text(stringResource(R.string.paste), style = AppType.semibold14.copy(fontSize = 15.sp), color = t.onImportant)
                     }
                 }
             }

@@ -306,7 +306,11 @@ fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) 
 
 /* ===================== controls ===================== */
 
-/** Capsule button (30dp-ish, bold 14sp). solid=true is THE accent fill of the screen — use once. */
+/**
+ * Capsule button (30dp-ish, bold 14sp). solid=true is THE accent fill of the screen — use
+ * once. important=true marks an IMPORTANT action (log in / retry): tangerine fill in
+ * Daylight, the regular accent in the Deep.
+ */
 @Composable
 fun Pill(
     label: String,
@@ -314,12 +318,13 @@ fun Pill(
     modifier: Modifier = Modifier,
     solid: Boolean = false,
     danger: Boolean = false,
+    important: Boolean = false,
 ) {
     val t = Tokens.t
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (solid) t.accent else t.fill)
+            .background(if (solid) (if (important) t.important else t.accent) else t.fill)
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
@@ -328,8 +333,10 @@ fun Pill(
             label,
             style = AppType.capsule14,
             color = when {
+                solid && important -> t.onImportant
                 solid -> t.onAccent
                 danger -> t.danger
+                important -> t.importantText
                 else -> t.accentText
             },
             maxLines = 1,
