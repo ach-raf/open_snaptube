@@ -73,6 +73,10 @@
     <string name="section_engine">Engine</string>
     <string name="ytdlp_version">yt-dlp version: %1$s</string>
     <string name="update_ytdlp">Update yt-dlp</string>
+    <string name="ytdlp_version_bundled">bundled</string>
+    <string name="settings_auto_update">Auto-update yt-dlp</string>
+    <string name="settings_last_checked">Last checked: %1$s</string>
+    <string name="settings_last_checked_never">never</string>
 
     <string name="notif_channel_downloads">Downloads</string>
     <string name="notif_channel_downloads_desc">Progress, finished and failed downloads</string>

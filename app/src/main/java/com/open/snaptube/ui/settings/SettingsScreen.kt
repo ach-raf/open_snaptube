@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -93,10 +95,34 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel(factory = SettingsVi
             SettingsGroup {
                 Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(
-                        stringResource(R.string.ytdlp_version, state.ytdlpVersion ?: "…"),
+                        stringResource(R.string.ytdlp_version, state.ytdlpVersion ?: stringResource(R.string.ytdlp_version_bundled)),
                         style = MaterialTheme.typography.bodyMedium.tabular(),
                         color = DepthTheme.colors.text,
                     )
+                    Text(
+                        stringResource(
+                            R.string.settings_last_checked,
+                            if (state.lastUpdateCheck > 0L) lastCheckedFormat.format(java.util.Date(state.lastUpdateCheck))
+                            else stringResource(R.string.settings_last_checked_never),
+                        ),
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = DepthTheme.colors.textMuted,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_auto_update),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = DepthTheme.colors.text,
+                        )
+                        Switch(
+                            checked = state.autoUpdate,
+                            onCheckedChange = viewModel::setAutoUpdate,
+                        )
+                    }
                     if (state.engineError != null) {
                         Text(
                             state.engineError ?: "",
@@ -130,3 +156,5 @@ private fun IndeterminateLine() {
         trackColor = Color.Transparent,
     )
 }
+
+private val lastCheckedFormat = java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault())

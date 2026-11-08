@@ -126,6 +126,14 @@ internal object YTDLUpdater {
     fun version(appContext: Context?): String? =
         PreferenceManager.getDefaultSharedPreferences(appContext!!).getString(dlpVersionKey, "")
 
+    /** Stores the version reported by the binary itself (`yt-dlp --version`), so the UI can show it before any update ran. */
+    internal fun storeVersion(appContext: Context, version: String) {
+        PreferenceManager.getDefaultSharedPreferences(appContext).edit {
+            putString(dlpVersionKey, version)
+            putString(dlpVersionNameKey, version)
+        }
+    }
+
     fun versionName(appContext: Context?): String? =
         PreferenceManager.getDefaultSharedPreferences(appContext!!).getString(dlpVersionNameKey, "")
 }

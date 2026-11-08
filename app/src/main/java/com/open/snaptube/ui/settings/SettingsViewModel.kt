@@ -23,6 +23,8 @@ data class SettingsUiState(
     val engineError: String? = null,
     val updateMessage: String? = null,
     val updating: Boolean = false,
+    val autoUpdate: Boolean = true,
+    val lastUpdateCheck: Long = 0L,
 )
 
 class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
@@ -37,12 +39,27 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
             _state.update {
                 it.copy(
                     settings = settings,
-                    ytdlpVersion = RuntimeManager.version(app) ?: "bundled",
+                    ytdlpVersion = RuntimeManager.version(app)?.ifBlank { null },
                     engineReady = RuntimeManager.initialized,
                     engineError = RuntimeManager.initError?.message,
                 )
             }
         }
+        // engine update prefs are plain flows: collect to keep the card current
+        viewModelScope.launch {
+            container.settingsStore.autoUpdate.collect { enabled ->
+                _state.update { it.copy(autoUpdate = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            container.settingsStore.lastUpdateCheck.collect { ts ->
+                _state.update { it.copy(lastUpdateCheck = ts) }
+            }
+        }
+    }
+
+    fun setAutoUpdate(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        container.settingsStore.setAutoUpdate(enabled)
     }
 
     fun setVideoQuality(q: String) = viewModelScope.launch(Dispatchers.IO) {
@@ -67,6 +84,8 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
             _state.update { it.copy(updating = true, updateMessage = null) }
             try {
                 val result = RuntimeManager.updateYTDL(app)
+                container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
+                RuntimeManager.refreshStoredVersion(app)
                 _state.update {
                     it.copy(
                         updating = false,
@@ -75,11 +94,12 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
                             UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp already up to date"
                             null -> "update finished"
                         },
-                        ytdlpVersion = RuntimeManager.version(app),
+                        ytdlpVersion = RuntimeManager.version(app)?.ifBlank { null },
                     )
                 }
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "yt-dlp update failed", e)
+                container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
                 _state.update {
                     it.copy(updating = false, updateMessage = "update failed: ${e.message ?: e}")
                 }

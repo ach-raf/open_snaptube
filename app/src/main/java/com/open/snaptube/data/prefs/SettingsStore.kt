@@ -1,7 +1,9 @@
 package com.open.snaptube.data.prefs
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,8 @@ class SettingsStore(private val context: Context) {
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
         val AUDIO_FORMAT = stringPreferencesKey("audio_format")
         val AUDIO_BITRATE = stringPreferencesKey("audio_bitrate")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_update")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
     }
 
     companion object {
@@ -61,5 +65,20 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAudioBitrate(bitrate: String) {
         context.settingsDataStore.edit { it[Keys.AUDIO_BITRATE] = bitrate }
+    }
+
+    // ---- engine update prefs ----
+
+    /** Daily yt-dlp auto-update on app start; user can switch it off in Settings. Default on. */
+    val autoUpdate: Flow<Boolean> = context.settingsDataStore.data.map { it[Keys.AUTO_UPDATE] ?: true }
+
+    val lastUpdateCheck: Flow<Long> = context.settingsDataStore.data.map { it[Keys.LAST_UPDATE_CHECK] ?: 0L }
+
+    suspend fun setAutoUpdate(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.AUTO_UPDATE] = enabled }
+    }
+
+    suspend fun setLastUpdateCheck(timestamp: Long) {
+        context.settingsDataStore.edit { it[Keys.LAST_UPDATE_CHECK] = timestamp }
     }
 }
