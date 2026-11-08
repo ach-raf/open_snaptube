@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -32,6 +34,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
 import com.open.snaptube.OpensnaptubeApp
 import com.open.snaptube.R
 import com.open.snaptube.ui.cookies.CookiesScreen
@@ -66,6 +69,11 @@ fun AppNavHost() {
     LaunchedEffect(shared?.seq) {
         if (shared != null) nav.navigateTab(HomeRoute)
     }
+    // Downloads tab badge: live count of queued+active downloads
+    val activeCount by container.downloadsRepository.downloads
+        .map { list -> list.count { it.status == com.open.snaptube.domain.model.DownloadStatus.ACTIVE || it.status == com.open.snaptube.domain.model.DownloadStatus.QUEUED } }
+        .collectAsStateWithLifecycle(initialValue = 0)
+
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     // sub-screens like the cookie login render full-screen without the bottom bar
@@ -90,10 +98,12 @@ fun AppNavHost() {
                         tonalElevation = 0.dp,
                     ) {
                         barItems.forEach { item ->
+                            val badge = if (item.route::class == DownloadsRoute::class) activeCount else 0
                             BarItem(
                                 nav = nav,
                                 spec = item,
                                 selected = destination?.let { it.hasRoute(item.route::class) } == true,
+                                badgeCount = badge,
                             )
                         }
                     }
@@ -123,11 +133,20 @@ private fun androidx.compose.foundation.layout.RowScope.BarItem(
     nav: NavHostController,
     spec: BarItemSpec,
     selected: Boolean,
+    badgeCount: Int = 0,
 ) {
     NavigationBarItem(
         selected = selected,
         onClick = { nav.navigateTab(spec.route) },
-        icon = { Icon(spec.icon, contentDescription = null) },
+        icon = {
+            if (badgeCount > 0) {
+                BadgedBox(badge = { Badge { Text("$badgeCount") } }) {
+                    Icon(spec.icon, contentDescription = null)
+                }
+            } else {
+                Icon(spec.icon, contentDescription = null)
+            }
+        },
         label = { Text(stringResource(spec.labelRes)) },
     )
 }
