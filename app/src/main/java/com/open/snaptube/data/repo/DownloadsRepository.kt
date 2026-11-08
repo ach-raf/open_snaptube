@@ -26,6 +26,9 @@ class DownloadsRepository(private val downloadDao: DownloadDao) {
         container: String,
         quality: String,
         bitrate: String,
+        thumbnailUrl: String? = null,
+        uploader: String? = null,
+        durationSec: Long? = null,
     ): Long {
         val id = downloadDao.insert(
             DownloadItemEntity(
@@ -36,6 +39,9 @@ class DownloadsRepository(private val downloadDao: DownloadDao) {
                 quality = quality,
                 bitrate = bitrate,
                 status = DownloadStatus.QUEUED,
+                thumbnailUrl = thumbnailUrl,
+                uploader = uploader,
+                durationSec = durationSec,
                 createdAt = System.currentTimeMillis(),
             )
         )
@@ -44,6 +50,14 @@ class DownloadsRepository(private val downloadDao: DownloadDao) {
 
     suspend fun setStatus(id: Long, status: DownloadStatus, error: String? = null) =
         downloadDao.setStatus(id, status, error)
+
+    suspend fun setProgress(id: Long, progress: Int, speedEta: String?, sizeLabel: String?) =
+        downloadDao.setProgress(id, progress, speedEta, sizeLabel)
+
+    suspend fun setMeta(id: Long, title: String, thumb: String?, uploader: String?, dur: Long?) =
+        downloadDao.setMeta(id, title, thumb, uploader, dur)
+
+    suspend fun getByStatuses(s: List<DownloadStatus>) = downloadDao.getByStatuses(s)
 
     suspend fun markDone(id: Long, paths: List<String>) {
         val item = downloadDao.getById(id) ?: return
@@ -69,6 +83,8 @@ class DownloadsRepository(private val downloadDao: DownloadDao) {
                 error = null,
                 outputPath = null,
                 outputPaths = emptyList(),
+                progress = -1,
+                speedEta = null,
                 finishedAt = null,
                 createdAt = System.currentTimeMillis(),
             )

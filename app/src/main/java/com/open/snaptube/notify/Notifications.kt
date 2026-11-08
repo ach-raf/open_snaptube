@@ -64,7 +64,7 @@ object Notifications {
     ): Notification =
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("${type.name.lowercase()}: $title")
+            .setContentTitle(title)
             .setContentText(line.take(120))
             .setProgress(100, percent.coerceIn(0, 100), percent < 0)
             .setOngoing(true)
@@ -73,34 +73,62 @@ object Notifications {
             .addAction(0, context.getString(R.string.cancel), cancelIntent(context, downloadId))
             .build()
 
+    /** Tap opens the published file (content:// uri); falls back to opening the app. */
     fun finished(
         context: Context,
         downloadId: Long,
         title: String,
-        path: String?,
-    ): Notification =
-        NotificationCompat.Builder(context, CHANNEL_ID)
+        output: String?,
+    ): Notification {
+        val openIntent: PendingIntent = runCatching {
+            if (output != null && output.startsWith("content://")) {
+                val uri = android.net.Uri.parse(output)
+                val mime = context.contentResolver.getType(uri) ?: "*/*"
+                PendingIntent.getActivity(
+                    context, downloadId.toInt(),
+                    Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            } else {
+                null
+            }
+        }.getOrNull() ?: contentIntent(context)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(context.getString(R.string.notif_download_finished))
-            .setContentText(path?.substringAfterLast('/') ?: title)
+            .setContentText(output?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: title)
             .setAutoCancel(true)
-            .setContentIntent(contentIntent(context))
+            .setContentIntent(openIntent)
             .build()
+    }
 
+    /** Content text = localized friendly line; the raw yt-dlp text stays in the expanded style. */
     fun errored(
         context: Context,
         downloadId: Long,
         title: String,
         message: String?,
-    ): Notification =
-        NotificationCompat.Builder(context, CHANNEL_ID)
+    ): Notification {
+        val (kind, technical) = com.open.snaptube.download.FriendlyError.parseStored(message)
+        val friendly = when (kind) {
+            com.open.snaptube.download.FriendlyError.Kind.LOGIN_REQUIRED -> R.string.err_login_required
+            com.open.snaptube.download.FriendlyError.Kind.UNAVAILABLE -> R.string.err_unavailable
+            com.open.snaptube.download.FriendlyError.Kind.UNSUPPORTED -> R.string.err_unsupported
+            com.open.snaptube.download.FriendlyError.Kind.NETWORK -> R.string.err_network
+            com.open.snaptube.download.FriendlyError.Kind.OUTDATED_ENGINE -> R.string.err_outdated
+            com.open.snaptube.download.FriendlyError.Kind.UNKNOWN, null -> R.string.err_unknown
+        }
+        val body = context.getString(friendly)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(context.getString(R.string.notif_download_error))
-            .setContentText(message?.take(150) ?: title)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message?.take(2000) ?: title))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$body\n\n${technical.take(1500)}"))
             .setAutoCancel(true)
             .setContentIntent(contentIntent(context))
             .build()
+    }
 
     fun cancelled(context: Context, title: String): Notification =
         NotificationCompat.Builder(context, CHANNEL_ID)

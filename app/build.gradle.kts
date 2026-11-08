@@ -148,8 +148,12 @@ dependencies {
     // implementation(libs.play.services.location)
     // implementation(libs.kotlinx.coroutines.play.services)
     // implementation(libs.maplibre.android)
-    // implementation(libs.coil.compose)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp) // Coil 3 needs a network fetcher artifact
+    implementation(libs.androidx.core.splashscreen)
 
     testImplementation(libs.junit)
+    // android.jar's org.json is a stub in JVM tests; the real artifact parses for real
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -1,7 +1,5 @@
 package com.open.snaptube.ui.settings
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -9,22 +7,35 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.open.snaptube.OpensnaptubeApp
 import com.open.snaptube.data.prefs.DownloadSettings
+import com.open.snaptube.ui.theme.ThemeMode
+import com.open.snaptube.ui.components.siteKey
 import com.open.snaptube.engine.RuntimeManager
 import com.open.snaptube.engine.RuntimeManager.UpdateStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** One row of the Settings "Accounts" group: a site key with its sign-in state. */
+data class AccountUi(
+    val key: String,
+    val name: String,
+    val signed: Boolean,
+)
+
 data class SettingsUiState(
     val settings: DownloadSettings? = null,
-    val ytdlpVersion: String? = null,
     val engineReady: Boolean = RuntimeManager.initialized,
-    val engineError: String? = null,
     val updateMessage: String? = null,
     val updating: Boolean = false,
+    val autoUpdate: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
 )
 
 class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
@@ -33,76 +44,99 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
+    /**
+     * Accounts group rows: YouTube + Instagram always (the pair people need), plus any other
+     * host with saved cookies. Signed = at least one enabled/any cookie row for that host.
+     */
+    val accounts: StateFlow<List<AccountUi>> = container.cookiesRepository.cookies
+        .map { cookies ->
+            val byKey = cookies.groupBy { siteKey(it.url) }
+            val preset = listOf("youtube", "instagram")
+            val keys = preset + byKey.keys.filter { it !in preset }
+            keys.map { key ->
+                AccountUi(
+                    key = key,
+                    name = displayName(key),
+                    signed = byKey[key].orEmpty().isNotEmpty(),
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private fun displayName(key: String): String = when (key) {
+        "youtube" -> "YouTube"
+        "instagram" -> "Instagram"
+        "x" -> "X"
+        "tiktok" -> "TikTok"
+        "reddit" -> "Reddit"
+        "vimeo" -> "Vimeo"
+        else -> key
+    }
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val settings = container.settingsStore.current()
-            _state.update {
-                it.copy(
-                    settings = settings,
-                    ytdlpVersion = RuntimeManager.version(app) ?: "bundled",
-                    engineReady = RuntimeManager.initialized,
-                    engineError = RuntimeManager.initError?.message,
-                )
+            _state.update { it.copy(settings = settings) }
+        }
+        viewModelScope.launch {
+            container.settingsStore.autoUpdate.collect { enabled ->
+                _state.update { it.copy(autoUpdate = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            container.settingsStore.themeMode.collect { mode ->
+                _state.update { it.copy(themeMode = mode) }
             }
         }
     }
 
-    fun setDownloadPath(path: String) = viewModelScope.launch(Dispatchers.IO) {
-        container.settingsStore.setDownloadPath(path.trim())
-        refreshSettings()
+    fun setAutoUpdate(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        container.settingsStore.setAutoUpdate(enabled)
     }
 
-    fun setVideoQuality(q: String) = viewModelScope.launch(Dispatchers.IO) {
-        container.settingsStore.setVideoQuality(q); refreshSettings()
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch(Dispatchers.IO) {
+        container.settingsStore.setThemeMode(mode)
     }
 
-    fun setAudioFormat(f: String) = viewModelScope.launch(Dispatchers.IO) {
-        container.settingsStore.setAudioFormat(f); refreshSettings()
-    }
-
-    fun setAudioBitrate(b: String) = viewModelScope.launch(Dispatchers.IO) {
-        container.settingsStore.setAudioBitrate(b); refreshSettings()
-    }
-
-    private suspend fun refreshSettings() {
-        val settings = container.settingsStore.current()
-        _state.update { it.copy(settings = settings) }
-    }
-
-    fun updateYtDlp() {
+    /** "Check for updates now" — same engine-update path as before; result surfaces as a toast. */
+    fun checkForUpdates() {
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(updating = true, updateMessage = null) }
             try {
                 val result = RuntimeManager.updateYTDL(app)
+                container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
+                RuntimeManager.refreshStoredVersion(app)
                 _state.update {
                     it.copy(
                         updating = false,
                         updateMessage = when (result) {
+                            UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp is up to date"
                             UpdateStatus.DONE -> "yt-dlp updated"
-                            UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp already up to date"
-                            null -> "update finished"
+                            null -> "yt-dlp is up to date"
                         },
-                        ytdlpVersion = RuntimeManager.version(app),
                     )
                 }
+                android.util.Log.i(TAG, "engine update check done: $result")
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "yt-dlp update failed", e)
-                _state.update {
-                    it.copy(updating = false, updateMessage = "update failed: ${e.message ?: e}")
-                }
+                container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
+                _state.update { it.copy(updating = false, updateMessage = "update failed: ${e.message ?: e}") }
             }
         }
     }
 
-    fun openAllFilesAccessSettings() {
-        val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { app.startActivity(intent) }
-            .onFailure { android.util.Log.w(TAG, "cannot open all-files-access settings", it) }
+    fun consumeUpdateMessage() {
+        _state.update { it.copy(updateMessage = null) }
     }
 
-    fun allFilesGranted(): Boolean =
-        android.os.Environment.isExternalStorageManager()
+    /** Removes every saved cookie row for one site (confirm-gated in the screen). */
+    fun removeCookiesForHost(key: String) = viewModelScope.launch(Dispatchers.IO) {
+        val doomed = container.cookiesRepository.cookies.first()
+        doomed.filter { siteKey(it.url) == key }.forEach { row ->
+            container.cookiesRepository.delete(row)
+        }
+        android.util.Log.i(TAG, "cookies removed for '$key' (${doomed.size} rows scanned)")
+    }
 
     companion object {
         private const val TAG = "SettingsViewModel"

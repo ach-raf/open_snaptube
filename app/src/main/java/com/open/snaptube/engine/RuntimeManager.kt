@@ -511,6 +511,23 @@ object RuntimeManager {
         return YTDLUpdater.versionName(appContext)
     }
 
+    /**
+     * Runs `yt-dlp --version` once and stores the result. The stored version is only written by
+     * updates otherwise, so Settings would show an empty label on installs that never updated.
+     * Blocking (a fast local process); call from Dispatchers.IO after RuntimeManager.init.
+     */
+    fun refreshStoredVersion(appContext: Context) {
+        try {
+            val request = YTDLRequest(emptyList()).apply { addOption("--version") }
+            val resp = executeImpl(buildYTDLCommand(request, usingCacheDir = false), processId = null)
+            val v = resp.out.trim().lineSequence().firstOrNull { it.isNotBlank() } ?: return
+            YTDLUpdater.storeVersion(appContext, v)
+            Log.i(TAG, "yt-dlp version refreshed: $v")
+        } catch (e: Exception) {
+            Log.w(TAG, "yt-dlp version refresh failed", e)
+        }
+    }
+
     enum class UpdateStatus {
         DONE, ALREADY_UP_TO_DATE
     }

@@ -8,15 +8,19 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import com.open.snaptube.OpensnaptubeApp
 import com.open.snaptube.R
 import com.open.snaptube.data.local.DownloadItemEntity
+import com.open.snaptube.data.repo.DownloadsRepository
 import com.open.snaptube.di.AppContainer
+import com.open.snaptube.domain.model.DownloadStatus
 import com.open.snaptube.engine.RuntimeManager
 import com.open.snaptube.engine.RuntimeManager.CanceledException
 import com.open.snaptube.engine.models.ExecuteException
 import com.open.snaptube.engine.models.YTDLRequest
 import com.open.snaptube.notify.Notifications
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,14 +43,31 @@ class DownloadWorker(
             Log.e(TAG, "worker started without a valid download id")
             return Result.failure()
         }
-        val container = (applicationContext as AppContainer.Provider).container
+        val container = (applicationContext as OpensnaptubeApp).container
         val repository = container.downloadsRepository
+        return try {
+            execute(downloadId, container, repository)
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "download $downloadId crashed before/outside the normal error path", e)
+            runCatching {
+                repository.setStatus(downloadId, DownloadStatus.ERROR, storedError(e))
+            }
+            Result.success() // the failure is recorded on the item; don't also fail the work
+        }
+    }
+
+    private suspend fun execute(
+        downloadId: Long,
+        container: AppContainer,
+        repository: DownloadsRepository,
+    ): Result {
         val item = repository.get(downloadId)
         if (item == null) {
             Log.w(TAG, "download $downloadId vanished from the DB, skipping")
             return Result.failure()
         }
-        if (item.status != com.open.snaptube.domain.model.DownloadStatus.QUEUED) {
+        if (item.status != DownloadStatus.QUEUED) {
             Log.i(TAG, "download $downloadId is ${item.status}, not QUEUED - skipping")
             return Result.success()
         }
@@ -73,104 +94,122 @@ class DownloadWorker(
         } catch (e: Exception) {
             val message = e.message?.ifBlank { e.toString() } ?: e.toString()
             Log.e(TAG, "download $downloadId failed", e)
-            repository.setStatus(downloadId, com.open.snaptube.domain.model.DownloadStatus.ERROR, message)
+            repository.setStatus(downloadId, DownloadStatus.ERROR, storedError(e))
             Notifications.cancelProgress(applicationContext, downloadId)
-            Notifications.errored(applicationContext, downloadId, item.title, message)
+            Notifications.errored(applicationContext, downloadId, item.title, FriendlyError.technicalOf(storedError(e)))
             Result.success() // the failure is recorded on the item; don't also fail the work
         }
     }
 
+    /** Errors land on the row as `KIND|technical` so the UI can localize; see FriendlyError.parseStored. */
+    private fun storedError(e: Throwable): String {
+        val f = FriendlyError.classify(e.message?.ifBlank { e.toString() } ?: e.toString())
+        return "${f.kind.name}|${f.technical.take(1500)}"
+    }
+
     private suspend fun runDownload(
         container: AppContainer,
-        repository: com.open.snaptube.data.repo.DownloadsRepository,
+        repository: DownloadsRepository,
         item: DownloadItemEntity,
     ) {
-        val settings = container.settingsStore.current()
-        val downloadDir = File(settings.downloadPath)
-        withContext(Dispatchers.IO) { downloadDir.mkdirs() }
-        if (!downloadDir.canWrite()) {
-            throw ExecuteException(
-                "Download folder is not writable: ${downloadDir.absolutePath}. " +
-                    "Grant 'All files access' in app settings."
-            )
-        }
+        // yt-dlp always writes into an app-private staging dir (writable, no permission);
+        // finished files are then published to the public Downloads folder via MediaStore.
+        val staging = File(
+            applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
+            "staging/${item.id}",
+        ).apply { deleteRecursively(); mkdirs() }
 
-        val cookieFile = container.cookiesRepository.getCookieFilePathOrNull()
-        val request: YTDLRequest = CommandBuilder.buildRequest(item, settings.downloadPath, cookieFile)
-        Log.d(TAG, "download ${item.id} command: ${request.buildCommand().joinToString(" ")}")
+        try {
+            val cookieFile = container.cookiesRepository.getCookieFilePathOrNull()
+            val request: YTDLRequest = CommandBuilder.buildRequest(item, staging.absolutePath, cookieFile)
+            Log.d(TAG, "download ${item.id} command: ${request.buildCommand().joinToString(" ")}")
 
-        repository.setStatus(item.id, com.open.snaptube.domain.model.DownloadStatus.ACTIVE)
+            repository.setStatus(item.id, DownloadStatus.ACTIVE)
 
-        val startedAt = System.currentTimeMillis()
-        var lastNotificationAt = 0L
-        val notificationManager = applicationContext
-            .getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            var lastNotificationAt = 0L
+            val notificationManager = applicationContext
+                .getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
 
-        val response = RuntimeManager.runKillable { processId ->
-            activeProcessIds[item.id] = processId
-            try {
-                RuntimeManager.execute(
-                    request = request,
-                    processId = processId,
-                    redirectErrorStream = true,
-                ) { progress, eta, line ->
-                    // throttle progress notifications to ~1/s (callback runs on the reader
-                    // thread - notification updates only, no suspend work here)
-                    val now = System.currentTimeMillis()
-                    if (now - lastNotificationAt >= 1000) {
-                        lastNotificationAt = now
-                        notificationManager.notify(
-                            item.id.toInt(),
-                            Notifications.progress(
-                                applicationContext, item.id, item.title, item.type,
-                                progress.toInt(), line,
-                            ),
-                        )
+            val response = RuntimeManager.runKillable { processId ->
+                activeProcessIds[item.id] = processId
+                try {
+                    RuntimeManager.execute(
+                        request = request,
+                        processId = processId,
+                        redirectErrorStream = true,
+                    ) { progress, eta, line ->
+                        // callback runs on the reader thread: only non-suspend work here —
+                        // DB writes are launched into appScope(IO), never runBlocking
+                        CommandBuilder.parseTitleLine(line)?.let { t ->
+                            if (item.title != t) container.appScope.launch(Dispatchers.IO) {
+                                repository.setMeta(item.id, t, item.thumbnailUrl, item.uploader, item.durationSec)
+                            }
+                        }
+                        val now = System.currentTimeMillis()
+                        if (now - lastNotificationAt >= 700) {
+                            lastNotificationAt = now
+                            val pct = progress.toInt()
+                            val speedEta = CommandBuilder.speedEtaText(line, eta)
+                            val sizeLabel = CommandBuilder.sizeLabel(line)
+                            container.appScope.launch(Dispatchers.IO) {
+                                repository.setProgress(item.id, pct, speedEta, sizeLabel)
+                            }
+                            notificationManager.notify(
+                                item.id.toInt(),
+                                Notifications.progress(
+                                    applicationContext, item.id, item.title, item.type,
+                                    pct, speedEta ?: line,
+                                ),
+                            )
+                        }
                     }
+                } finally {
+                    activeProcessIds.remove(item.id)
                 }
-            } finally {
-                activeProcessIds.remove(item.id)
             }
-        }
 
-        val finalPaths = parseFinalPaths(response.out, downloadDir, startedAt)
-        Log.i(
-            TAG,
-            "download ${item.id} finished in ${response.elapsedTime}ms, files=${finalPaths.size}"
-        )
-        if (finalPaths.isEmpty()) {
-            throw ExecuteException("yt-dlp reported success but no file was written to ${downloadDir.absolutePath}")
-        }
+            val produced = findProducedFiles(response.out, staging)
+            Log.i(
+                TAG,
+                "download ${item.id} finished in ${response.elapsedTime}ms, files=${produced.size}"
+            )
+            if (produced.isEmpty()) {
+                throw ExecuteException("yt-dlp finished but produced no file")
+            }
 
-        finalPaths.forEach { path ->
-            com.open.snaptube.util.MediaScanner.scan(applicationContext, path)
-        }
+            val published = withContext(Dispatchers.IO) {
+                produced.map { f ->
+                    val sub = f.relativeTo(staging).parent        // gallery subfolder, null for single files
+                    MediaStorePublisher.publish(applicationContext, f, sub)
+                }
+            }
 
-        Notifications.cancelProgress(applicationContext, item.id)
-        Notifications.finished(applicationContext, item.id, item.title, finalPaths.first())
-        repository.markDone(item.id, finalPaths)
+            staging.deleteRecursively()
+            Notifications.cancelProgress(applicationContext, item.id)
+            Notifications.finished(applicationContext, item.id, item.title, published.first())
+            repository.markDone(item.id, published)
+        } catch (e: Exception) {
+            // every failure/cancel path leaves no staging garbage behind
+            staging.deleteRecursively()
+            throw e
+        }
     }
 
     /**
-     * Extracts `after_move:'...'` lines printed by --print. Falls back to the newest
-     * file in the download dir created while the worker ran (covers edge cases like
-     * batch files where prints get interleaved).
+     * Files yt-dlp reported via --print after_move, falling back to everything left in staging
+     * (covers edge cases like batch files where prints get interleaved).
      */
-    private fun parseFinalPaths(out: String, downloadDir: File, startedAt: Long): List<String> {
-        val fromPrint = out.lineSequence()
+    private fun findProducedFiles(out: String, staging: File): List<File> {
+        val printed = out.lineSequence()
             .map { it.trim().removeSurrounding("'").removeSurrounding("\"") }
-            .filter { it.startsWith("/storage") || it.startsWith("/") }
-            .filter { it.isNotBlank() }
-            .distinct()
+            .filter { it.startsWith("/") }
+            .map(::File)
+            .filter { it.isFile }
             .toList()
-
-        if (fromPrint.isNotEmpty()) return fromPrint
-
-        return downloadDir.listFiles()
-            ?.filter { it.isFile && it.lastModified() >= startedAt - 1000 }
-            ?.sortedByDescending { it.lastModified() }
-            ?.map { it.absolutePath }
-            .orEmpty()
+        if (printed.isNotEmpty()) return printed
+        return staging.walkTopDown()
+            .filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") && !it.name.endsWith(".temp") }
+            .toList()
     }
 
     private fun foregroundServiceType(): Int =

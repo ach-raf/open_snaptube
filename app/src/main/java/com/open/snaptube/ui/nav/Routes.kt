@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
  *
  * Bottom-bar TAB routes must have NO arguments: launchSingleTop/restoreState compare
  * destinations, not arguments, so an argumented tab silently refuses to switch.
+ * v5 layout: two tabs (Home, Downloads); Settings and Login are pushed full-screen pages.
  */
 @Serializable
 data object HomeRoute
@@ -15,11 +16,8 @@ data object HomeRoute
 data object DownloadsRoute
 
 @Serializable
-data object CookiesRoute
-
-@Serializable
 data object SettingsRoute
 
-/** Pushed sub-screen (no bottom bar): in-app cookie login WebView for [url]. */
+/** Pushed sign-in page; preselects [site] ("instagram" | "youtube" | any host) when given. */
 @Serializable
-data class LoginRoute(val url: String)
+data class LoginRoute(val site: String? = null)

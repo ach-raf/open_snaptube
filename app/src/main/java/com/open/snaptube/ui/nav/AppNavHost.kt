@@ -2,120 +2,81 @@ package com.open.snaptube.ui.nav
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cookie
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.open.snaptube.R
-import com.open.snaptube.ui.cookies.CookiesScreen
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.open.snaptube.OpensnaptubeApp
+import com.open.snaptube.ui.components.AppBottomBar
 import com.open.snaptube.ui.downloads.DownloadsScreen
 import com.open.snaptube.ui.home.HomeScreen
-import com.open.snaptube.ui.login.LoginScreen
+import com.open.snaptube.ui.login.LoginActivity
+import com.open.snaptube.ui.login.LoginIntroScreen
 import com.open.snaptube.ui.settings.SettingsScreen
-import com.open.snaptube.ui.theme.DepthTheme
-import com.open.snaptube.ui.theme.Spacing
+import com.open.snaptube.ui.theme.Tokens
 
-private data class BarItemSpec(
-    val route: Any,
-    val labelRes: Int,
-    val icon: ImageVector,
-)
+private const val TAB_HOME = 0
+private const val TAB_DOWNLOADS = 1
 
-private val barItems = listOf(
-    BarItemSpec(HomeRoute, R.string.tab_home, Icons.Filled.Home),
-    BarItemSpec(DownloadsRoute, R.string.tab_downloads, Icons.Filled.Download),
-    BarItemSpec(CookiesRoute, R.string.tab_cookies, Icons.Filled.Cookie),
-    BarItemSpec(SettingsRoute, R.string.tab_settings, Icons.Filled.Settings),
-)
-
-/** Main app: bottom bar + NavHost. Add a tab = argument-less route + BarItemSpec + composable. */
+/**
+ * Main app: 2-tab bottom bar (Home, Downloads) + pushed full-screen pages (Settings, Login),
+ * per the v5 redesign. The bar hides while the keyboard is up so the Home dock reaches the IME.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AppNavHost() {
     val nav = rememberNavController()
-    val entry by nav.currentBackStackEntryAsState()
-    val destination = entry?.destination
-    // sub-screens like the cookie login render full-screen without the bottom bar
-    val isTabDestination = destination?.hasRoute<HomeRoute>() == true ||
-            destination?.hasRoute<DownloadsRoute>() == true ||
-            destination?.hasRoute<CookiesRoute>() == true ||
-            destination?.hasRoute<SettingsRoute>() == true
-
-    Scaffold(
-        containerColor = DepthTheme.colors.bg,
-        bottomBar = {
-            if (isTabDestination) {
-                Column {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(DepthTheme.colors.hairline),
-                    )
-                    NavigationBar(
-                        containerColor = DepthTheme.colors.bg,
-                        tonalElevation = 0.dp,
-                    ) {
-                        barItems.forEach { item ->
-                            BarItem(
-                                nav = nav,
-                                spec = item,
-                                selected = destination?.let { it.hasRoute(item.route::class) } == true,
-                            )
-                        }
-                    }
-                }
+    // jump to Home when something is shared while the user is elsewhere; Home's ViewModel
+    // picks the URL up from the same StateFlow (keyed on the event seq)
+    val container = (LocalContext.current.applicationContext as OpensnaptubeApp).container
+    val shared by container.sharedUrls.collectAsStateWithLifecycle()
+    LaunchedEffect(shared?.seq) {
+        if (shared != null) nav.navigateTab(HomeRoute)
+    }
+    // No Scaffold bottom bar: each tab screen owns its bottom bar (content -> dock -> bar),
+    // so the bar is ALWAYS visible and the keyboard lifts dock + bar together via imePadding.
+    Box(modifier = Modifier.fillMaxSize().background(Tokens.t.bg)) {
+        NavHost(navController = nav, startDestination = HomeRoute) {
+            composable<HomeRoute> {
+                HomeScreen(
+                    onOpenHome = { nav.navigateTab(HomeRoute) },
+                    onOpenDownloads = { nav.navigateTab(DownloadsRoute) },
+                    onOpenSettings = { nav.navigate(SettingsRoute) },
+                    onOpenLogin = { site -> nav.navigate(LoginRoute(site)) },
+                )
             }
-        },
-    ) { padding ->
-        NavHost(navController = nav, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
-            composable<HomeRoute> { HomeScreen() }
-            composable<DownloadsRoute> { DownloadsScreen() }
-            composable<CookiesRoute> { CookiesScreen(onOpenLogin = { nav.navigate(LoginRoute(it)) }) }
-            composable<SettingsRoute> { SettingsScreen() }
-            composable<LoginRoute> { entry ->
-                val route = entry.toRoute<LoginRoute>()
-                LoginScreen(url = route.url, onBack = { nav.popBackStack() })
+            composable<DownloadsRoute> {
+                DownloadsScreen(
+                    onOpenHome = { nav.navigateTab(HomeRoute) },
+                    onOpenLogin = { site -> nav.navigate(LoginRoute(site)) },
+                )
+            }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpenLogin = { site -> nav.navigate(LoginRoute(site)) },
+                )
+            }
+            composable<LoginRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<LoginRoute>()
+                val context = LocalContext.current
+                LoginIntroScreen(
+                    presetSite = route.site,
+                    onBack = { nav.popBackStack() },
+                    onOpenWebLogin = { url -> context.startActivity(LoginActivity.intent(context, url)) },
+                )
             }
         }
     }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.BarItem(
-    nav: NavHostController,
-    spec: BarItemSpec,
-    selected: Boolean,
-) {
-    NavigationBarItem(
-        selected = selected,
-        onClick = { nav.navigateTab(spec.route) },
-        icon = { Icon(spec.icon, contentDescription = null) },
-        label = { Text(stringResource(spec.labelRes)) },
-    )
 }
 
 /** Bottom-bar navigation: one copy of each tab, state restored when coming back. */

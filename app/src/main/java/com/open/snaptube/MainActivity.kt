@@ -10,9 +10,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.open.snaptube.di.SharedUrlEvent
 import com.open.snaptube.ui.nav.AppNavHost
 import com.open.snaptube.ui.theme.AppTheme
+import com.open.snaptube.ui.theme.ThemeMode
 import com.open.snaptube.util.extractUrl
 
 class MainActivity : ComponentActivity() {
@@ -23,11 +28,17 @@ class MainActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         handleShareIntent(intent)
-        setContent { AppTheme { AppNavHost() } }
+        setContent {
+            val container = (application as OpensnaptubeApp).container
+            val themeMode by container.settingsStore.themeMode
+                .collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
+            AppTheme(mode = themeMode) { AppNavHost() }
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -44,8 +55,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Share-sheet entry: a shared text URL lands here, the home screen picks it up
-     * from container.pendingSharedUrl.
+     * Share-sheet entry: a shared text URL lands here, written into container.sharedUrls
+     * (a StateFlow) so Home observes it whether the app was cold or warm.
      */
     private fun handleShareIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
@@ -53,7 +64,10 @@ class MainActivity : ComponentActivity() {
         val url = text.extractUrl()
         if (url != null) {
             val container = (application as OpensnaptubeApp).container
-            container.pendingSharedUrl = url
+            container.sharedUrls.value = SharedUrlEvent(
+                seq = System.currentTimeMillis(),
+                url = url,
+            )
             Log.i("MainActivity", "received shared url: $url")
         } else {
             Log.w("MainActivity", "share intent without a URL: $text")
