@@ -20,6 +20,7 @@ import com.open.snaptube.engine.models.ExecuteException
 import com.open.snaptube.engine.models.YTDLRequest
 import com.open.snaptube.notify.Notifications
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -137,16 +138,26 @@ class DownloadWorker(
                         processId = processId,
                         redirectErrorStream = true,
                     ) { progress, eta, line ->
-                        // throttle progress notifications to ~1/s (callback runs on the reader
-                        // thread - notification updates only, no suspend work here)
+                        // callback runs on the reader thread: only non-suspend work here —
+                        // DB writes are launched into appScope(IO), never runBlocking
+                        CommandBuilder.parseTitleLine(line)?.let { t ->
+                            if (item.title != t) container.appScope.launch(Dispatchers.IO) {
+                                repository.setMeta(item.id, t, item.thumbnailUrl, item.uploader, item.durationSec)
+                            }
+                        }
                         val now = System.currentTimeMillis()
-                        if (now - lastNotificationAt >= 1000) {
+                        if (now - lastNotificationAt >= 700) {
                             lastNotificationAt = now
+                            val pct = progress.toInt()
+                            val speedEta = CommandBuilder.speedEtaText(line, eta)
+                            container.appScope.launch(Dispatchers.IO) {
+                                repository.setProgress(item.id, pct, speedEta)
+                            }
                             notificationManager.notify(
                                 item.id.toInt(),
                                 Notifications.progress(
                                     applicationContext, item.id, item.title, item.type,
-                                    progress.toInt(), line,
+                                    pct, speedEta ?: line,
                                 ),
                             )
                         }

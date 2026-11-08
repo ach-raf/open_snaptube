@@ -67,6 +67,7 @@
     <string name="err_outdated">The site changed. Update the downloader in Settings, then retry.</string>
     <string name="err_unknown">Download failed.</string>
     <string name="err_details">Details</string>
+    <string name="row_tap_to_open">Tap to open</string>
     <string name="default_video_quality">Video quality</string>
     <string name="default_audio_format">Audio format</string>
     <string name="section_engine">Engine</string>

@@ -53,6 +53,8 @@ object CommandBuilder {
         request.addOption("--no-simulate")
         // filepath of each finished file, printed after the move - the worker parses this
         request.addOption("--print", "after_move:'%(filepath,_filename)s'")
+        // real title, printed before the download starts - the worker turns this into the row title
+        request.addOption("--print", "before_dl:TITLE=%(title)s")
 
         if (!cookieFile.isNullOrBlank()) {
             request.addOption("--cookies", cookieFile)
@@ -122,6 +124,19 @@ object CommandBuilder {
         val cleaned = url.substringBefore("#").substringBefore("?")
         val last = cleaned.substringAfterLast('/').ifBlank { cleaned }
         return last.ifBlank { url }.take(80)
+    }
+
+    /** Real title from a `TITLE=...` stdout line (printed via before_dl). Null for any other line. */
+    fun parseTitleLine(line: String): String? =
+        line.trim().takeIf { it.startsWith("TITLE=") }?.removePrefix("TITLE=")?.takeIf { it.isNotBlank() }
+
+    private val SPEED_RE = Regex("""at\s+([\d.]+\s?\w+/s)""")
+
+    /** "1.20MiB/s · 0:31 left" from a yt-dlp progress line + parsed ETA; null when neither is present. */
+    fun speedEtaText(line: String, etaSeconds: Long): String? {
+        val speed = SPEED_RE.find(line)?.groupValues?.get(1)
+        val eta = formatEta(etaSeconds).takeIf { it.isNotEmpty() }?.let { "$it left" }
+        return listOfNotNull(speed, eta).joinToString(" · ").ifEmpty { null }
     }
 
     fun etaSeconds(minutes: String?, seconds: String?): Int {

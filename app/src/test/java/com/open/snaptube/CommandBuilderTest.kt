@@ -90,4 +90,25 @@ class CommandBuilderTest {
         val cmd = args(CommandBuilder.buildRequest(item(), "/storage/emulated/0/Download/OpenSnaptube", null))
         assertTrue(cmd.contains("/storage/emulated/0/Download/OpenSnaptube"))
     }
+
+    @Test
+    fun `title print requested before download`() {
+        val cmd = args(CommandBuilder.buildRequest(item(url = "https://youtu.be/x"), "/d", null))
+        assertTrue(
+            "expected before_dl TITLE print, got ${cmd.joinToString(" ")}",
+            cmd.joinToString(" ").contains("before_dl:TITLE=%(title)s"),
+        )
+    }
+
+    @Test
+    fun `title line parsed`() = assertEquals("Me at the zoo", CommandBuilder.parseTitleLine("TITLE=Me at the zoo"))
+
+    @Test
+    fun `non title lines ignored`() = assertEquals(null, CommandBuilder.parseTitleLine("[download] 10%"))
+
+    @Test
+    fun `speed and eta text composed`() = assertEquals(
+        "1.20MiB/s · 0:31 left",
+        CommandBuilder.speedEtaText("[download]  42.0% of 10MiB at 1.20MiB/s ETA 00:31", 31),
+    )
 }

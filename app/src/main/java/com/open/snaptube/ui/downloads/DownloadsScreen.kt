@@ -164,12 +164,47 @@ private fun DownloadRow(
 
             when (item.status) {
                 DownloadStatus.QUEUED, DownloadStatus.ACTIVE -> {
-                    IndeterminateTrack()
+                    if (item.progress in 0..100 || item.speedEta != null) {
+                        item.progress.takeIf { it in 0..100 }?.let { pct ->
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(Radius.pill))
+                                    .background(DepthTheme.colors.inset),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(fraction = pct / 100f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(Radius.pill))
+                                        .background(DepthTheme.colors.accent, RoundedCornerShape(Radius.pill)),
+                                )
+                            }
+                        }
+                        val caption = buildString {
+                            if (item.progress in 0..100) append("${item.progress}%")
+                            if (item.speedEta != null) {
+                                if (isNotEmpty()) append(" · ")
+                                append(item.speedEta)
+                            }
+                        }
+                        if (caption.isNotEmpty()) {
+                            Text(
+                                caption,
+                                style = MaterialTheme.typography.labelMedium.tabular(),
+                                color = DepthTheme.colors.textFaint,
+                            )
+                        }
+                    } else {
+                        IndeterminateTrack()
+                    }
                 }
                 DownloadStatus.DONE -> {
                     item.outputPath?.let { path ->
                         Text(
-                            fileLabel(path),
+                            if (path.startsWith("content://")) stringResource(R.string.row_tap_to_open)
+                            else fileLabel(path),
                             style = MaterialTheme.typography.bodySmall.tabular(),
                             color = DepthTheme.colors.textMuted,
                             maxLines = 1,
