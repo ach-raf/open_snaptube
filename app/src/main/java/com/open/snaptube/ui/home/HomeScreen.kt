@@ -61,15 +61,15 @@ import com.open.snaptube.download.FriendlyError
 import com.open.snaptube.download.LinkMeta
 import com.open.snaptube.ui.components.AppBottomBar
 import com.open.snaptube.ui.components.ArtworkThumb
-import com.open.snaptube.ui.components.IosAlertDialog
+import com.open.snaptube.ui.components.ConfirmDialog
 import com.open.snaptube.ui.components.TAB_HOME
-import com.open.snaptube.ui.components.IosFooter
-import com.open.snaptube.ui.components.IosGroup
-import com.open.snaptube.ui.components.IosPill
-import com.open.snaptube.ui.components.IosSegmented
-import com.open.snaptube.ui.components.IosSep
-import com.open.snaptube.ui.components.IosTag
-import com.open.snaptube.ui.components.IosToast
+import com.open.snaptube.ui.components.PanelFoot
+import com.open.snaptube.ui.components.Panel
+import com.open.snaptube.ui.components.Pill
+import com.open.snaptube.ui.components.Segmented
+import com.open.snaptube.ui.components.PanelSep
+import com.open.snaptube.ui.components.Chip
+import com.open.snaptube.ui.components.Toast
 import com.open.snaptube.ui.components.LargeTitle
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
@@ -79,7 +79,7 @@ import com.open.snaptube.ui.components.hostOf
 import com.open.snaptube.ui.components.rememberReducedMotion
 import com.open.snaptube.ui.components.rememberToastState
 import com.open.snaptube.ui.components.siteKey
-import com.open.snaptube.ui.theme.IosType
+import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
 
 /**
@@ -165,9 +165,9 @@ fun HomeScreen(
                     }
                     if (rest.isNotEmpty()) {
                         SectionHead(stringResource(R.string.section_up_next), count = rest.size)
-                        IosGroup {
+                        Panel {
                             rest.forEachIndexed { i, row ->
-                                if (i > 0) IosSep(inset = 92.dp)
+                                if (i > 0) PanelSep(inset = 92.dp)
                                 QueueRow(
                                     item = row,
                                     onCancel = { viewModel.cancel(row.id) },
@@ -176,20 +176,20 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        IosFooter(stringResource(R.string.home_queue_footer))
+                        PanelFoot(stringResource(R.string.home_queue_footer))
                     }
                 }
 
                 if (live == null) {
                     if (isEmpty) EmptyHero()
                     SectionHead(stringResource(R.string.works_with))
-                    IosGroup {
+                    Panel {
                         WORKS_WITH.forEachIndexed { i, site ->
-                            if (i > 0) IosSep(inset = 58.dp)
+                            if (i > 0) PanelSep(inset = 58.dp)
                             SiteRow(site = site, signed = site.key in signed)
                         }
                     }
-                    IosFooter(stringResource(R.string.works_with_footer))
+                    PanelFoot(stringResource(R.string.works_with_footer))
                 }
 
                 Spacer(Modifier.height(22.dp))
@@ -223,7 +223,7 @@ fun HomeScreen(
         }
 
         // toast floats above the dock (mockup: bottom 150)
-        IosToast(
+        Toast(
             state = toast,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -233,7 +233,7 @@ fun HomeScreen(
 
     failAlert?.let { row ->
         val (kind, _) = remember(row.error) { FriendlyError.parseStored(row.error) }
-        IosAlertDialog(
+        ConfirmDialog(
             title = stringResource(R.string.failed_title),
             message = kindMessage(kind),
             confirmLabel = stringResource(R.string.retry),
@@ -294,13 +294,13 @@ private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
                 .align(Alignment.TopStart)
                 .padding(14.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color(0x8C1E1E20))
+                .background(t.scrim)
                 .padding(start = 8.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             SiteGlyph(siteKey(item.url), 15.dp)
-            Text(hostOf(item.url), style = IosType.semibold12, color = Color.White, maxLines = 1)
+            Text(hostOf(item.url), style = AppType.semibold12, color = Color.White, maxLines = 1)
         }
 
         // frosted info panel, bottom
@@ -310,7 +310,7 @@ private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
                 .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0x941E1E20))
+                .background(t.scrimStrong)
                 .padding(start = 14.dp, end = 8.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -318,7 +318,7 @@ private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(
                     item.title,
-                    style = IosType.semibold16,
+                    style = AppType.semibold16,
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -328,7 +328,7 @@ private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
                         append(pct).append("%")
                         item.sizeLabel?.let { append(" · ").append(it) }
                     },
-                    style = IosType.medium13,
+                    style = AppType.medium13,
                     color = Color.White.copy(alpha = 0.72f),
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -345,7 +345,7 @@ private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
 
     // speed / time left / size readout in an inset grouped card
     val speedEtaParts = item.speedEta?.split(" · ") ?: emptyList()
-    IosGroup(modifier = Modifier.padding(top = 12.dp)) {
+    Panel(modifier = Modifier.padding(top = 12.dp)) {
         Row(Modifier.fillMaxWidth()) {
             StatCell(speedEtaParts.getOrNull(0) ?: "—", stringResource(R.string.stat_speed))
             CellDivider()
@@ -368,8 +368,8 @@ private fun RowScope.StatCell(value: String, label: String) {
             .padding(vertical = 11.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, style = IosType.medium17, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, style = IosType.footnote12, color = t.text2, modifier = Modifier.padding(top = 1.dp))
+        Text(value, style = AppType.medium17, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = AppType.footnote12, color = t.text2, modifier = Modifier.padding(top = 1.dp))
     }
 }
 
@@ -409,7 +409,7 @@ private fun QueueRow(
         Column(Modifier.weight(1f)) {
             Text(
                 item.title,
-                style = IosType.medium15,
+                style = AppType.medium15,
                 color = t.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -420,7 +420,7 @@ private fun QueueRow(
                     failed -> stringResource(R.string.status_error)
                     else -> stringResource(R.string.queue_waiting)
                 },
-                style = IosType.body13,
+                style = AppType.body13,
                 color = when {
                     login -> t.accentText
                     failed -> t.danger
@@ -430,8 +430,8 @@ private fun QueueRow(
             )
         }
         when {
-            login -> IosPill(stringResource(R.string.accounts_log_in), onClick = onSignIn)
-            failed -> IosPill(stringResource(R.string.err_details), onClick = onDetails)
+            login -> Pill(stringResource(R.string.accounts_log_in), onClick = onSignIn)
+            failed -> Pill(stringResource(R.string.err_details), onClick = onDetails)
             else -> Box(
                 modifier = Modifier
                     .size(28.dp)
@@ -468,14 +468,14 @@ private fun EmptyHero() {
         }
         Text(
             stringResource(R.string.hero_paste_title),
-            style = IosType.sectionHead.copy(fontSize = 22.sp, letterSpacing = (-0.66).sp),
+            style = AppType.sectionHead.copy(fontSize = 22.sp, letterSpacing = (-0.66).sp),
             color = t.text,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 14.dp),
         )
         Text(
             stringResource(R.string.hero_paste_body),
-            style = IosType.medium15.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 21.sp),
+            style = AppType.medium15.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 21.sp),
             color = t.text2,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp),
@@ -503,11 +503,11 @@ private fun SiteRow(site: WorksWithSite, signed: Boolean) {
             SiteGlyph(site.key, 19.dp, tint = t.text)
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(site.nameRes), style = IosType.semibold16.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = t.text, maxLines = 1)
-            Text(stringResource(site.noteRes), style = IosType.body13, color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(site.nameRes), style = AppType.semibold16.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = t.text, maxLines = 1)
+            Text(stringResource(site.noteRes), style = AppType.body13, color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (signed) {
-            Text(stringResource(R.string.accounts_signed_in), style = IosType.semibold13, color = t.success)
+            Text(stringResource(R.string.accounts_signed_in), style = AppType.semibold13, color = t.success)
         }
     }
 }
@@ -551,7 +551,7 @@ private fun FieldDock(
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             AnimatedVisibility(visible = has, enter = fadeIn(), exit = fadeOut()) {
                 Column {
-                    IosGroup(groupMargin = 0.dp) {
+                    Panel(groupMargin = 0.dp) {
                         // link preview once metadata is in (mockup: thumb + title + channel)
                         when (val preview = state.preview) {
                             is PreviewState.Ready -> PreviewRow(preview.meta)
@@ -559,7 +559,7 @@ private fun FieldDock(
                             else -> Unit
                         }
                         if (state.preview is PreviewState.Ready || state.preview is PreviewState.Loading) {
-                            IosSep(inset = 0.dp)
+                            PanelSep(inset = 0.dp)
                         }
                         FormatRow(state = state, callbacks = callbacks)
                     }
@@ -573,7 +573,7 @@ private fun FieldDock(
                             .clickable(onClick = onDownload),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.download), style = IosType.navTitle, color = t.onAccent)
+                        Text(stringResource(R.string.download), style = AppType.navTitle, color = t.onAccent)
                     }
                 }
             }
@@ -594,7 +594,7 @@ private fun FieldDock(
                     if (!has) {
                         Text(
                             stringResource(R.string.url_placeholder),
-                            style = IosType.body17,
+                            style = AppType.body17,
                             color = t.text3,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -604,7 +604,7 @@ private fun FieldDock(
                         value = state.url,
                         onValueChange = onType,
                         singleLine = true,
-                        textStyle = IosType.body17.copy(color = t.text),
+                        textStyle = AppType.body17.copy(color = t.text),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -628,7 +628,7 @@ private fun FieldDock(
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.paste), style = IosType.semibold14.copy(fontSize = 15.sp), color = t.onAccent)
+                        Text(stringResource(R.string.paste), style = AppType.semibold14.copy(fontSize = 15.sp), color = t.onAccent)
                     }
                 }
             }
@@ -654,9 +654,9 @@ private fun FormatRow(state: HomeUiState, callbacks: DockCallbacks) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.format_label), style = IosType.medium15.copy(fontSize = 15.sp), color = t.text)
+            Text(stringResource(R.string.format_label), style = AppType.medium15.copy(fontSize = 15.sp), color = t.text)
             Spacer(Modifier.weight(1f))
-            Text(formatLabel(state), style = IosType.medium15.copy(fontSize = 15.sp), color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(formatLabel(state), style = AppType.medium15.copy(fontSize = 15.sp), color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             OIcon(
                 R.drawable.ic_os_chevron,
                 15.dp,
@@ -666,7 +666,7 @@ private fun FormatRow(state: HomeUiState, callbacks: DockCallbacks) {
         }
         AnimatedVisibility(visible = expanded) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-                IosSegmented(
+                Segmented(
                     options = listOf(videoLabel, audioLabel, imageLabel, galleryLabel),
                     selected = when (state.type) {
                         DownloadType.VIDEO -> videoLabel
@@ -690,37 +690,37 @@ private fun FormatRow(state: HomeUiState, callbacks: DockCallbacks) {
                             // chips follow the URL: the heights yt-dlp reported, Auto last
                             qualityChoices(state).forEach { q ->
                                 val label = if (q == "best") stringResource(R.string.quality_auto) else q + "p"
-                                IosTag(label, active = state.quality == q, onClick = { callbacks.onSetQuality(q) })
+                                Chip(label, active = state.quality == q, onClick = { callbacks.onSetQuality(q) })
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             CommandBuilder.VIDEO_CONTAINERS.forEach { c ->
-                                IosTag(c, active = state.container == c, onClick = { callbacks.onSetContainer(c) })
+                                Chip(c, active = state.container == c, onClick = { callbacks.onSetContainer(c) })
                             }
                         }
                     }
                     DownloadType.AUDIO -> Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             CommandBuilder.AUDIO_FORMATS.forEach { f ->
-                                IosTag(f, active = state.audioFormat == f, onClick = { callbacks.onSetAudioFormat(f) })
+                                Chip(f, active = state.audioFormat == f, onClick = { callbacks.onSetAudioFormat(f) })
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             CommandBuilder.AUDIO_BITRATES.forEach { b ->
                                 val label = if (b == "best") stringResource(R.string.quality_auto) else b + " " + stringResource(R.string.kbps)
-                                IosTag(label, active = state.audioBitrate == b, onClick = { callbacks.onSetAudioBitrate(b) })
+                                Chip(label, active = state.audioBitrate == b, onClick = { callbacks.onSetAudioBitrate(b) })
                             }
                         }
                     }
                     DownloadType.IMAGE -> Text(
                         stringResource(R.string.image_hint),
-                        style = IosType.body13,
+                        style = AppType.body13,
                         color = t.text2,
                         modifier = Modifier.padding(top = 10.dp),
                     )
                     DownloadType.GALLERY -> Text(
                         stringResource(R.string.gallery_hint),
-                        style = IosType.body13,
+                        style = AppType.body13,
                         color = t.text2,
                         modifier = Modifier.padding(top = 10.dp),
                     )
@@ -775,7 +775,7 @@ private fun PreviewRow(meta: LinkMeta) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(
                 meta.title,
-                style = IosType.semibold15,
+                style = AppType.semibold15,
                 color = t.text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -785,7 +785,7 @@ private fun PreviewRow(meta: LinkMeta) {
                     meta.uploader,
                     meta.durationSec?.takeIf { it > 0 }?.let { formatDuration(it) },
                 ).joinToString(" · "),
-                style = IosType.body13,
+                style = AppType.body13,
                 color = t.text2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -826,13 +826,13 @@ private fun PreviewSkeletonRow() {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 stringResource(R.string.preview_fetching),
-                style = IosType.semibold15,
+                style = AppType.semibold15,
                 color = t.text2,
                 modifier = Modifier.alpha(if (reducedMotion) 0.6f else alpha),
             )
             Text(
                 stringResource(R.string.preview_fetching_hint),
-                style = IosType.body13,
+                style = AppType.body13,
                 color = t.text3,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

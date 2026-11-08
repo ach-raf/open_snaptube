@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -37,6 +39,31 @@ class MainActivity : ComponentActivity() {
             val container = (application as OpensnaptubeApp).container
             val themeMode by container.settingsStore.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
+            // Status/nav bar icon contrast must follow the IN-APP theme (it can diverge from
+            // the system setting): dark ink icons in Daylight, white icons in The Deep.
+            val darkIcons = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> false
+                ThemeMode.LIGHT -> true
+            }
+            LaunchedEffect(darkIcons) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (darkIcons)
+                        androidx.activity.SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                        )
+                    else
+                        androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                    navigationBarStyle = if (darkIcons)
+                        androidx.activity.SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                        )
+                    else
+                        androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                )
+            }
             AppTheme(mode = themeMode) { AppNavHost() }
         }
     }

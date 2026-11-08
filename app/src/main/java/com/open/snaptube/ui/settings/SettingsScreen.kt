@@ -35,22 +35,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.open.snaptube.R
 import com.open.snaptube.download.MediaStorePublisher
-import com.open.snaptube.ui.components.IosFooter
-import com.open.snaptube.ui.components.IosGroup
-import com.open.snaptube.ui.components.IosHeader
-import com.open.snaptube.ui.components.IosAlertDialog
-import com.open.snaptube.ui.components.IosNavBar
-import com.open.snaptube.ui.components.IosPill
-import com.open.snaptube.ui.components.IosSep
-import com.open.snaptube.ui.components.IosSegmented
-import com.open.snaptube.ui.components.IosSwitch
-import com.open.snaptube.ui.components.IosToast
-import com.open.snaptube.ui.components.IosTile
+import com.open.snaptube.ui.components.PanelFoot
+import com.open.snaptube.ui.components.Panel
+import com.open.snaptube.ui.components.PanelHead
+import com.open.snaptube.ui.components.ConfirmDialog
+import com.open.snaptube.ui.components.TopBar
+import com.open.snaptube.ui.components.Pill
+import com.open.snaptube.ui.components.PanelSep
+import com.open.snaptube.ui.components.Segmented
+import com.open.snaptube.ui.components.Toggle
+import com.open.snaptube.ui.components.Toast
+import com.open.snaptube.ui.components.IconTile
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SiteGlyph
 import com.open.snaptube.ui.components.rememberToastState
-import com.open.snaptube.ui.theme.IosType
+import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.ThemeMode
 import com.open.snaptube.ui.theme.Tokens
 
@@ -81,7 +81,7 @@ fun SettingsScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            IosNavBar(title = stringResource(R.string.tab_settings), onBack = onBack)
+            TopBar(title = stringResource(R.string.tab_settings), onBack = onBack)
             Column(
                 Modifier
                     .fillMaxSize()
@@ -89,12 +89,12 @@ fun SettingsScreen(
                     .navigationBarsPadding(),
             ) {
                 // ---- appearance ----
-                IosHeader(stringResource(R.string.settings_appearance))
-                IosGroup {
+                PanelHead(stringResource(R.string.settings_appearance))
+                Panel {
                     val light = stringResource(R.string.theme_light)
                     val dark = stringResource(R.string.theme_dark)
                     val system = stringResource(R.string.theme_system)
-                    IosSegmented(
+                    Segmented(
                         options = listOf(light, dark, system),
                         selected = when (state.themeMode) {
                             ThemeMode.LIGHT -> light
@@ -117,8 +117,8 @@ fun SettingsScreen(
                 }
 
                 // ---- download engine ----
-                IosHeader(stringResource(R.string.settings_engine_header))
-                IosGroup {
+                PanelHead(stringResource(R.string.settings_engine_header))
+                Panel {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -126,21 +126,21 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IosTile(Tokens.t.accent, R.drawable.ic_os_folder)
+                        IconTile(Tokens.t.accent, R.drawable.ic_os_folder)
                         Text(
                             stringResource(R.string.settings_saved_to),
-                            style = IosType.body17,
+                            style = AppType.body17,
                             color = Tokens.t.text,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             "Downloads/" + MediaStorePublisher.FOLDER,
-                            style = IosType.body17,
+                            style = AppType.body17,
                             color = Tokens.t.text2,
                             maxLines = 1,
                         )
                     }
-                    IosSep(inset = 55.dp)
+                    PanelSep(inset = 55.dp)
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -148,20 +148,20 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IosTile(Tokens.t.green, R.drawable.ic_os_retry)
+                        IconTile(Tokens.t.green, R.drawable.ic_os_retry)
                         Text(
                             stringResource(R.string.settings_auto_update),
-                            style = IosType.body17,
+                            style = AppType.body17,
                             color = Tokens.t.text,
                             modifier = Modifier.weight(1f),
                         )
-                        IosSwitch(
+                        Toggle(
                             checked = state.autoUpdate,
                             onCheckedChange = viewModel::setAutoUpdate,
                             contentLabel = stringResource(R.string.settings_auto_update),
                         )
                     }
-                    IosSep(inset = 55.dp)
+                    PanelSep(inset = 55.dp)
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -170,10 +170,10 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IosTile(Tokens.t.gray, R.drawable.ic_os_download)
+                        IconTile(Tokens.t.gray, R.drawable.ic_os_download)
                         Text(
                             stringResource(R.string.settings_check_updates),
-                            style = IosType.body17,
+                            style = AppType.body17,
                             color = Tokens.t.text,
                             modifier = Modifier.weight(1f),
                         )
@@ -184,13 +184,13 @@ fun SettingsScreen(
                         }
                     }
                 }
-                IosFooter(stringResource(R.string.engine_bundled_footer))
+                PanelFoot(stringResource(R.string.engine_bundled_footer))
 
                 // ---- accounts ----
-                IosHeader(stringResource(R.string.settings_accounts_header))
-                IosGroup {
+                PanelHead(stringResource(R.string.settings_accounts_header))
+                Panel {
                     accounts.forEachIndexed { index, account ->
-                        if (index > 0) IosSep(inset = 62.dp)
+                        if (index > 0) PanelSep(inset = 62.dp)
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -208,30 +208,30 @@ fun SettingsScreen(
                                 SiteGlyph(account.key, 21.dp, tint = Tokens.t.text)
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(account.name, style = IosType.body17, color = Tokens.t.text, maxLines = 1)
+                                Text(account.name, style = AppType.body17, color = Tokens.t.text, maxLines = 1)
                                 Text(
                                     stringResource(
                                         if (account.signed) R.string.accounts_signed_in else R.string.accounts_not_signed_in,
                                     ),
-                                    style = IosType.body13,
+                                    style = AppType.body13,
                                     color = if (account.signed) Tokens.t.success else Tokens.t.text2,
                                 )
                             }
                             if (account.signed) {
-                                IosPill(
+                                Pill(
                                     stringResource(R.string.accounts_remove),
                                     danger = true,
                                     onClick = { confirmSignOut = account },
                                 )
                             } else {
-                                IosPill(
+                                Pill(
                                     stringResource(R.string.accounts_log_in),
                                     onClick = { onOpenLogin(account.key) },
                                 )
                             }
                         }
                     }
-                    IosSep(inset = 0.dp)
+                    PanelSep(inset = 0.dp)
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -240,17 +240,17 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IosTile(Tokens.t.accent, R.drawable.ic_os_plus)
+                        IconTile(Tokens.t.accent, R.drawable.ic_os_plus)
                         Text(
                             stringResource(R.string.settings_log_in_another),
-                            style = IosType.body17,
+                            style = AppType.body17,
                             color = Tokens.t.text,
                             modifier = Modifier.weight(1f),
                         )
                         OIcon(R.drawable.ic_os_chevron, 15.dp, tint = Tokens.t.fillHi)
                     }
                 }
-                IosFooter(stringResource(R.string.cookies_footer))
+                PanelFoot(stringResource(R.string.cookies_footer))
 
                 // ---- version ----
                 val versionName = remember {
@@ -269,13 +269,13 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.app_name) + " " + versionName,
-                        style = IosType.body13,
+                        style = AppType.body13,
                         color = Tokens.t.text3,
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         text = stringResource(R.string.version_tagline),
-                        style = IosType.body13,
+                        style = AppType.body13,
                         color = Tokens.t.text3,
                         textAlign = TextAlign.Center,
                     )
@@ -284,7 +284,7 @@ fun SettingsScreen(
             }
         }
 
-        IosToast(
+        Toast(
             state = toast,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -293,7 +293,7 @@ fun SettingsScreen(
     }
 
     confirmSignOut?.let { account ->
-        IosAlertDialog(
+        ConfirmDialog(
             title = stringResource(R.string.remove_cookies_title),
             message = stringResource(R.string.remove_cookies_body),
             confirmLabel = stringResource(R.string.accounts_remove),
