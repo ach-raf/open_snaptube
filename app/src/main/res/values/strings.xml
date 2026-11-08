@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ALL user-facing text lives here (translate to the product language). Never hardcode in Kotlin. -->
+    <string name="app_name">OpenSnaptube</string>
+
+    <string name="nav_items">Items</string>
+    <string name="nav_uploads">Uploads</string>
+
+    <string name="login_title">OpenSnaptube</string>
+    <string name="login_id">Login</string>
+    <string name="login_pin">PIN</string>
+    <string name="login_submit">Sign in</string>
+    <string name="login_error_credentials">Wrong login or PIN.</string>
+    <string name="login_error_network">An internet connection is needed for the first sign-in.</string>
+
+    <string name="items_title">Items</string>
+    <string name="items_refresh">Refresh</string>
+    <string name="items_logout">Sign out</string>
+    <string name="items_mark_done">Done</string>
+    <string name="items_status_done">Done ✓</string>
+    <string name="items_status_pending">Waiting to upload…</string>
+    <string name="items_offline">No network: list not refreshed.</string>
+
+    <string name="chip_up_to_date">Up to date</string>
+    <string name="chip_offline">Offline</string>
+
+    <string name="todo_screen">Screen to implement — see %1$s</string>
+</resources>
