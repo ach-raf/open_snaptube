@@ -1,13 +1,12 @@
 package com.open.snaptube.ui.nav
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cookie
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -54,11 +53,12 @@ private data class BarItemSpec(
 private val barItems = listOf(
     BarItemSpec(HomeRoute, R.string.tab_home, Icons.Filled.Home),
     BarItemSpec(DownloadsRoute, R.string.tab_downloads, Icons.Filled.Download),
-    BarItemSpec(CookiesRoute, R.string.tab_cookies, Icons.Filled.Cookie),
+    BarItemSpec(CookiesRoute, R.string.tab_cookies, Icons.Filled.AccountCircle),
     BarItemSpec(SettingsRoute, R.string.tab_settings, Icons.Filled.Settings),
 )
 
 /** Main app: bottom bar + NavHost. Add a tab = argument-less route + BarItemSpec + composable. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AppNavHost() {
     val nav = rememberNavController()
@@ -82,30 +82,23 @@ fun AppNavHost() {
             destination?.hasRoute<CookiesRoute>() == true ||
             destination?.hasRoute<SettingsRoute>() == true
 
+    val imeVisible = WindowInsets.isImeVisible
     Scaffold(
         containerColor = DepthTheme.colors.bg,
         bottomBar = {
-            if (isTabDestination) {
-                Column {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(DepthTheme.colors.hairline),
-                    )
-                    NavigationBar(
-                        containerColor = DepthTheme.colors.bg,
-                        tonalElevation = 0.dp,
-                    ) {
-                        barItems.forEach { item ->
-                            val badge = if (item.route::class == DownloadsRoute::class) activeCount else 0
-                            BarItem(
-                                nav = nav,
-                                spec = item,
-                                selected = destination?.let { it.hasRoute(item.route::class) } == true,
-                                badgeCount = badge,
-                            )
-                        }
+            if (isTabDestination && !imeVisible) {
+                NavigationBar(
+                    containerColor = DepthTheme.colors.bg,
+                    tonalElevation = 0.dp,
+                ) {
+                    barItems.forEach { item ->
+                        val badge = if (item.route::class == DownloadsRoute::class) activeCount else 0
+                        BarItem(
+                            nav = nav,
+                            spec = item,
+                            selected = destination?.let { it.hasRoute(item.route::class) } == true,
+                            badgeCount = badge,
+                        )
                     }
                 }
             }

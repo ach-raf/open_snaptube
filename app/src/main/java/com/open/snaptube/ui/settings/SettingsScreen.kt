@@ -30,6 +30,7 @@ import com.open.snaptube.ui.components.SettingsGroup
 import com.open.snaptube.ui.components.SettingsMenuRow
 import com.open.snaptube.ui.theme.DepthTheme
 import com.open.snaptube.ui.theme.Spacing
+import com.open.snaptube.ui.theme.ThemeMode
 import com.open.snaptube.ui.theme.tabular
 
 @Composable
@@ -89,6 +90,26 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel(factory = SettingsVi
                         onSelect = viewModel::setAudioBitrate,
                     )
                 }
+            }
+
+            SectionLabel(stringResource(R.string.settings_appearance))
+            SettingsGroup {
+                val themeLabels = mapOf(
+                    ThemeMode.SYSTEM to stringResource(R.string.theme_system),
+                    ThemeMode.DARK to stringResource(R.string.theme_dark),
+                    ThemeMode.LIGHT to stringResource(R.string.theme_light),
+                )
+                SettingsMenuRow(
+                    label = stringResource(R.string.settings_theme),
+                    options = themeLabels.values.toList(),
+                    selected = themeLabels[state.themeMode] ?: themeLabels[ThemeMode.DARK]!!,
+                    onSelect = { label ->
+                        viewModel.setThemeMode(
+                            themeLabels.firstNotNullOfOrNull { (mode, text) -> if (text == label) mode else null }
+                                ?: ThemeMode.DARK,
+                        )
+                    },
+                )
             }
 
             SectionLabel(stringResource(R.string.section_engine))

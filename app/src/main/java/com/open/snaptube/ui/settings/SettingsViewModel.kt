@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.open.snaptube.OpensnaptubeApp
 import com.open.snaptube.data.prefs.DownloadSettings
+import com.open.snaptube.ui.theme.ThemeMode
 import com.open.snaptube.engine.RuntimeManager
 import com.open.snaptube.engine.RuntimeManager.UpdateStatus
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ data class SettingsUiState(
     val updating: Boolean = false,
     val autoUpdate: Boolean = true,
     val lastUpdateCheck: Long = 0L,
+    val themeMode: ThemeMode = ThemeMode.DARK,
 )
 
 class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
@@ -56,10 +58,19 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
                 _state.update { it.copy(lastUpdateCheck = ts) }
             }
         }
+        viewModelScope.launch {
+            container.settingsStore.themeMode.collect { mode ->
+                _state.update { it.copy(themeMode = mode) }
+            }
+        }
     }
 
     fun setAutoUpdate(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {
         container.settingsStore.setAutoUpdate(enabled)
+    }
+
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch(Dispatchers.IO) {
+        container.settingsStore.setThemeMode(mode)
     }
 
     fun setVideoQuality(q: String) = viewModelScope.launch(Dispatchers.IO) {

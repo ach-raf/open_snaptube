@@ -100,40 +100,45 @@ fun CookiesScreen(
                 modifier = Modifier.padding(horizontal = Spacing.xs),
             )
 
-            // grouped action card: the two ways to get cookies onto the device
-            DepthCard {
-                Column {
-                    ActionRow(
-                        icon = Icons.Filled.FileUpload,
-                        title = stringResource(R.string.import_cookies),
-                        subtitle = stringResource(R.string.import_cookies_subtitle),
-                        onClick = { importLauncher.launch(arrayOf("*/*")) },
-                    )
-                    Box(
-                        Modifier
-                            .padding(start = 64.dp)
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(DepthTheme.colors.hairline),
-                    )
-                    ActionRow(
-                        icon = Icons.AutoMirrored.Filled.Login,
-                        title = stringResource(R.string.login_to_site),
-                        subtitle = stringResource(R.string.login_to_site_subtitle),
-                        onClick = { showLoginDialog = true },
-                    )
-                }
-            }
+            // the two sites people actually need logins for
+            val signedIn = stringResource(R.string.accounts_signed_in)
+            val notSignedIn = stringResource(R.string.accounts_not_signed_in)
+            SiteCard(
+                name = stringResource(R.string.accounts_youtube),
+                tile = "Y",
+                signedIn = cookies.any { it.url.contains("youtube.com") },
+                statusSignedIn = signedIn,
+                statusNotSignedIn = notSignedIn,
+                onLogin = { onOpenLogin("https://www.youtube.com/") },
+                onRefresh = { onOpenLogin("https://www.youtube.com/") },
+            )
+            SiteCard(
+                name = stringResource(R.string.accounts_instagram),
+                tile = "I",
+                signedIn = cookies.any { it.url.contains("instagram.com") },
+                statusSignedIn = signedIn,
+                statusNotSignedIn = notSignedIn,
+                onLogin = { onOpenLogin("https://www.instagram.com/") },
+                onRefresh = { onOpenLogin("https://www.instagram.com/") },
+            )
 
-            if (cookies.isEmpty()) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    EmptyState(
-                        icon = Icons.Filled.FileUpload,
-                        title = stringResource(R.string.cookies_empty_title),
-                        body = stringResource(R.string.cookies_empty_body),
-                    )
-                }
-            } else {
+            ActionRow(
+                icon = Icons.AutoMirrored.Filled.Login,
+                title = stringResource(R.string.accounts_other_site),
+                subtitle = stringResource(R.string.accounts_other_site_subtitle),
+                onClick = { showLoginDialog = true },
+            )
+
+            com.open.snaptube.ui.components.SectionLabel(stringResource(R.string.section_advanced))
+            ActionRow(
+                icon = Icons.Filled.FileUpload,
+                title = stringResource(R.string.import_cookies),
+                subtitle = stringResource(R.string.import_cookies_subtitle),
+                onClick = { importLauncher.launch(arrayOf("*/*")) },
+            )
+
+            if (cookies.isNotEmpty()) {
+                com.open.snaptube.ui.components.SectionLabel(stringResource(R.string.accounts_signed_in_list))
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     cookies.forEach { item ->
                         CookieRow(
@@ -155,6 +160,59 @@ fun CookiesScreen(
                 onOpenLogin(url)
             },
         )
+    }
+}
+
+/** Brand-letter tile card for a known site: name, sign-in status, Log in / Refresh. */
+@Composable
+private fun SiteCard(
+    name: String,
+    tile: String,
+    signedIn: Boolean,
+    statusSignedIn: String,
+    statusNotSignedIn: String,
+    onLogin: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    DepthCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md, vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(DepthTheme.colors.accentSoft, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    tile,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = DepthTheme.colors.onAccentSoft,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = DepthTheme.colors.text,
+                )
+                Text(
+                    if (signedIn) statusSignedIn else statusNotSignedIn,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (signedIn) DepthTheme.colors.success else DepthTheme.colors.textFaint,
+                )
+            }
+            androidx.compose.material3.TextButton(onClick = onRefresh) {
+                androidx.compose.material3.Text(stringResource(R.string.accounts_refresh))
+            }
+            androidx.compose.material3.Button(onClick = onLogin) {
+                androidx.compose.material3.Text(stringResource(R.string.accounts_log_in))
+            }
+        }
     }
 }
 
