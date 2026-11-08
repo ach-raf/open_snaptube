@@ -25,19 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -74,16 +69,14 @@ import com.open.snaptube.ui.components.Pill
 import com.open.snaptube.ui.components.Segmented
 import com.open.snaptube.ui.components.PanelSep
 import com.open.snaptube.ui.components.Chip
-import com.open.snaptube.ui.components.Toast
 import com.open.snaptube.ui.components.LargeTitle
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SectionHead
 import com.open.snaptube.ui.components.SiteGlyph
+import com.open.snaptube.ui.components.UiMessenger
 import com.open.snaptube.ui.components.hostOf
-import com.open.snaptube.ui.components.AppSnackbarHost
 import com.open.snaptube.ui.components.rememberReducedMotion
-import com.open.snaptube.ui.components.rememberToastState
 import com.open.snaptube.ui.components.siteKey
 import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
@@ -107,6 +100,7 @@ private val WORKS_WITH = listOf(
 
 @Composable
 fun HomeScreen(
+    messenger: UiMessenger,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
     onOpenHome: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
@@ -116,42 +110,29 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val signed by viewModel.signedSites.collectAsStateWithLifecycle()
-    val toast = rememberToastState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var failAlert by remember { mutableStateOf<DownloadItemEntity?>(null) }
-    // Row awaiting removal (Undo window) — the delete is deferred until the snackbar settles,
-    // mirroring the Downloads screen's swipe-remove so the mutation path stays identical.
-    var pendingRemove by remember { mutableStateOf<DownloadItemEntity?>(null) }
-    val snackbarHost = remember { SnackbarHostState() }
+    // rows in their undo window are hidden from the strip but still live in the DB — the
+    // window (and its commit) lives in the messenger singleton, not in this composition
+    val hiddenId by messenger.pendingRemove.collectAsStateWithLifecycle()
+
+    // this screen's chrome is the tallest (dock + bar) — the shared message host clears it
+    LaunchedEffect(Unit) { messenger.bottomOffset = 150.dp }
 
     // queued -> toast (mockup: "Queued — see it in Downloads"); the VM clears the field itself
     LaunchedEffect(state.queuedTitle) {
-        if (state.queuedTitle != null) toast.show(context.getString(R.string.queued_toast))
+        if (state.queuedTitle != null) messenger.show(context.getString(R.string.queued_toast))
     }
 
-    /** Stash a failed row out of the strip with an Undo window; on timeout really delete it. */
-    fun requestRemove(item: DownloadItemEntity) {
-        if (pendingRemove != null) return // one Undo window at a time (same rule as Downloads)
-        pendingRemove = item
-        scope.launch {
-            val result = snackbarHost.showSnackbar(
-                message = context.getString(R.string.removed),
-                actionLabel = context.getString(R.string.undo),
-                duration = SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                pendingRemove = null // restored, nothing deleted
-            } else {
-                pendingRemove?.let { viewModel.remove(it.id) }
-                pendingRemove = null
-            }
-        }
+    // a failed preview used to render nothing at all (else -> Unit) — surface it on the host
+    val failedPreviewKind = (state.preview as? PreviewState.Failed)?.kind
+    if (failedPreviewKind != null) {
+        val previewFailedMessage = kindMessage(failedPreviewKind)
+        LaunchedEffect(state.preview) { messenger.show(previewFailedMessage, long = true) }
     }
 
-    val hiddenId = pendingRemove?.id
     val live = downloads.firstOrNull { it.status == DownloadStatus.ACTIVE && it.id != hiddenId }
     val rest = downloads.filter {
         (it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR) && it.id != hiddenId
@@ -202,13 +183,17 @@ fun HomeScreen(
                         Panel {
                             rest.forEachIndexed { i, row ->
                                 if (i > 0) PanelSep(inset = 92.dp)
-                                QueueRow(
-                                    item = row,
-                                    onCancel = { viewModel.cancel(row.id) },
-                                    onRemove = { requestRemove(row) },
-                                    onSignIn = { onOpenLogin(siteKey(row.url)) },
-                                    onDetails = { failAlert = row },
-                                )
+                                // key per row id: no positional SwipeToDismissBoxState/state bleed
+                                // between neighbors when a row leaves the strip
+                                key(row.id) {
+                                    QueueRow(
+                                        item = row,
+                                        onCancel = { viewModel.cancel(row.id) },
+                                        onRemove = { messenger.removeWithUndo(row.id) },
+                                        onSignIn = { onOpenLogin(siteKey(row.url)) },
+                                        onDetails = { failAlert = row },
+                                    )
+                                }
                             }
                         }
                         PanelFoot(stringResource(R.string.home_queue_footer))
@@ -237,7 +222,7 @@ fun HomeScreen(
                 onPaste = {
                     clipboard.getText()?.toString()?.trim()?.let { url ->
                         viewModel.setUrl(url)
-                        toast.show(context.getString(R.string.paste_toast))
+                        messenger.show(context.getString(R.string.paste_toast))
                     }
                 },
                 onSetType = viewModel::setType,
@@ -256,20 +241,6 @@ fun HomeScreen(
                 onDownloads = onOpenDownloads,
             )
         }
-
-        // toast + removal snackbar float above the dock (mockup: bottom 150)
-        Toast(
-            state = toast,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 150.dp),
-        )
-        AppSnackbarHost(
-            hostState = snackbarHost,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 150.dp),
-        )
     }
 
     failAlert?.let { row ->

@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.open.snaptube.R
-import com.open.snaptube.ui.components.Toast
 import com.open.snaptube.ui.components.PanelFoot
 import com.open.snaptube.ui.components.Panel
 import com.open.snaptube.ui.components.PanelHead
@@ -54,7 +53,7 @@ import com.open.snaptube.ui.components.TopBar
 import com.open.snaptube.ui.components.PanelSep
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.SiteGlyph
-import com.open.snaptube.ui.components.rememberToastState
+import com.open.snaptube.ui.components.UiMessenger
 import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
 
@@ -75,6 +74,7 @@ import com.open.snaptube.ui.theme.Tokens
  */
 @Composable
 fun LoginIntroScreen(
+    messenger: UiMessenger,
     presetSite: String?,
     onBack: () -> Unit,
     onOpenWebLogin: (String) -> Unit,
@@ -83,8 +83,10 @@ fun LoginIntroScreen(
     val scrollState = rememberScrollState()
     val fieldFocus = remember { FocusRequester() }
     var fieldFocused by remember { mutableStateOf(false) }
-    val toast = rememberToastState()
     val invalidUrlMessage = stringResource(R.string.login_invalid_url)
+
+    // plain pushed page: the shared message host needs less clearance here than on the tabs
+    LaunchedEffect(Unit) { messenger.bottomOffset = 40.dp }
 
     // the field content IS the selection — presets prefill it, the checkmarks derive from it
     var site by rememberSaveable(presetSite) {
@@ -106,7 +108,7 @@ fun LoginIntroScreen(
         val target = normalizeSite(site)
         if (target == null) {
             Log.w(TAG, "invalid site input: '$site' — refusing to open the login WebView")
-            toast.show(invalidUrlMessage)
+            messenger.show(invalidUrlMessage)
         } else {
             Log.i(TAG, "opening web login for $target")
             onOpenWebLogin(target)
@@ -244,17 +246,11 @@ fun LoginIntroScreen(
             Spacer(Modifier.height(26.dp))
         }
     }
-
-        Toast(
-            state = toast,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 40.dp),
-        )
     }
 }
 
 /** Host of the field stripped to what a preset matches: "https://www.instagram.com" -> "instagram.com". */
+
 private fun fieldHost(raw: String): String =
     raw.trim()
         .removePrefix("https://")
