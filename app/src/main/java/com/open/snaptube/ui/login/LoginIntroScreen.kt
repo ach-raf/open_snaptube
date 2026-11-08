@@ -33,14 +33,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.open.snaptube.R
-import com.open.snaptube.ui.components.IosFooter
-import com.open.snaptube.ui.components.IosGroup
-import com.open.snaptube.ui.components.IosHeader
-import com.open.snaptube.ui.components.IosNavBar
-import com.open.snaptube.ui.components.IosSep
+import com.open.snaptube.ui.components.PanelFoot
+import com.open.snaptube.ui.components.Panel
+import com.open.snaptube.ui.components.PanelHead
+import com.open.snaptube.ui.components.TopBar
+import com.open.snaptube.ui.components.PanelSep
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.SiteGlyph
-import com.open.snaptube.ui.theme.IosType
+import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
 
 /**
@@ -71,7 +71,7 @@ fun LoginIntroScreen(
     var site by rememberSaveable(presetSite) { mutableStateOf(selected.host) }
 
     Column(Modifier.fillMaxSize()) {
-        IosNavBar(title = stringResource(R.string.login_to_site), onBack = onBack)
+        TopBar(title = stringResource(R.string.login_to_site), onBack = onBack)
         Column(
             Modifier
                 .fillMaxSize()
@@ -88,10 +88,10 @@ fun LoginIntroScreen(
                 FeatureRow(R.drawable.ic_os_retry, R.string.login_intro_3_head, R.string.login_intro_3_body)
             }
 
-            IosHeader(stringResource(R.string.login_choose_site))
-            IosGroup {
+            PanelHead(stringResource(R.string.login_choose_site))
+            Panel {
                 PICKABLE.forEachIndexed { i, option ->
-                    if (i > 0) IosSep(inset = 58.dp)
+                    if (i > 0) PanelSep(inset = 58.dp)
                     val isSelected = selected.key == option.key
                     Row(
                         modifier = Modifier
@@ -114,15 +114,15 @@ fun LoginIntroScreen(
                             SiteGlyph(option.key, 19.dp, tint = t.text)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(stringResource(option.name), style = IosType.body17, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(stringResource(option.note), style = IosType.body13, color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(option.name), style = AppType.body17, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(option.note), style = AppType.body13, color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (isSelected) {
                             OIcon(R.drawable.ic_os_check, 20.dp, tint = t.accent)
                         }
                     }
                 }
-                IosSep(inset = 0.dp)
+                PanelSep(inset = 0.dp)
                 // free-form site row (mockup: "Site" + right-aligned accent value)
                 Row(
                     Modifier
@@ -132,24 +132,24 @@ fun LoginIntroScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(stringResource(R.string.login_site_label), style = IosType.body17, color = t.text)
+                    Text(stringResource(R.string.login_site_label), style = AppType.body17, color = t.text)
                     Spacer(Modifier.weight(1f))
                     Box {
                         if (site.isEmpty()) {
-                            Text("instagram.com", style = IosType.body17, color = t.text3)
+                            Text("instagram.com", style = AppType.body17, color = t.text3)
                         }
                         BasicTextField(
                             value = site,
                             onValueChange = { site = it },
                             singleLine = true,
-                            textStyle = IosType.body17.copy(color = t.accentText, textAlign = TextAlign.Right),
+                            textStyle = AppType.body17.copy(color = t.accentText, textAlign = TextAlign.Right),
                             cursorBrush = SolidColor(t.accent),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
-            IosFooter(stringResource(R.string.login_site_footer))
+            PanelFoot(stringResource(R.string.login_site_footer))
 
             Box(
                 modifier = Modifier
@@ -164,7 +164,7 @@ fun LoginIntroScreen(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.login_dialog_open), style = IosType.navTitle, color = t.onAccent)
+                Text(stringResource(R.string.login_dialog_open), style = AppType.navTitle, color = t.onAccent)
             }
             Spacer(Modifier.height(26.dp))
         }
@@ -192,10 +192,10 @@ private fun FeatureRow(iconRes: Int, headRes: Int, bodyRes: Int) {
             OIcon(iconRes, 30.dp, tint = t.accent, modifier = Modifier.padding(top = 2.dp))
         }
         Column {
-            Text(stringResource(headRes), style = IosType.semibold14.copy(fontSize = 15.sp), color = t.text)
+            Text(stringResource(headRes), style = AppType.semibold14.copy(fontSize = 15.sp), color = t.text)
             Text(
                 stringResource(bodyRes),
-                style = IosType.body13.copy(lineHeight = 19.sp),
+                style = AppType.body13.copy(lineHeight = 19.sp),
                 color = t.text2,
                 modifier = Modifier.padding(top = 1.dp),
             )

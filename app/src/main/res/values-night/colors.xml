@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Deep: deep-space-blue canvas, matches AppPalette dark bg (no white flash). -->
+    <color name="window_bg">#212F45</color>
+    <!-- Primary ink for plain-View screens (LoginActivity). -->
+    <color name="text_primary">#F2F5F8</color>
+</resources>

@@ -3,7 +3,6 @@ package com.open.snaptube.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,8 +68,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.open.snaptube.R
 import com.open.snaptube.domain.model.DownloadType
-import com.open.snaptube.ui.theme.IosType
+import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
+import com.open.snaptube.ui.theme.raised
+import com.open.snaptube.ui.theme.sunk
 import kotlinx.coroutines.delay
 
 /** True when the user disabled system animations — motion must respect that. */
@@ -86,10 +88,12 @@ fun rememberReducedMotion(): Boolean {
 }
 
 /**
- * The v5 kit — Apple language primitives from design-mockups/OpenSnaptube-Redesign-v5.html.
- * Every screen composes from THESE components; geometry/colour values mirror the mockup 1:1
- * (inset grouped lists radius 12 / margin 16, 0.5dp separators, 30dp capsules, 51x31 switch,
- * circular stop-progress ring, frosted bars as near-opaque fills, iOS alerts).
+ * The house kit — primitives of the "Daylight & The Deep" identity (2026-11-08 retheme).
+ * Every screen composes from THESE components. What we kept from the Apple school: 16dp
+ * margins, restrained type ramp, single accent, grouped content, generous radii. What is
+ * ours: elevation = discrete palette tone steps via Modifier.raised/sunk (Depth.kt), the
+ * camel-with-coffee-ink accent fill (light) and the teal water-column (dark), and deep
+ * coffee/violet "abyss" capsules for transient surfaces (toast, snackbar).
  */
 
 /** Stroke icon from the shared vector set, tinted. */
@@ -145,26 +149,23 @@ fun hostOf(url: String): String {
     return host.ifBlank { url.take(24) }
 }
 
-/* ===================== grouped-list chrome ===================== */
+/* ===================== grouped-content chrome ===================== */
 
-/** Inset grouped list card (iOS): card fill, radius 12, 16dp side margins (override for docks). */
+/** Grouped content card: one raised depth step (tone + tight shadow), radius from shapes, 16dp margins. */
 @Composable
-fun IosGroup(modifier: Modifier = Modifier, groupMargin: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
-    val t = Tokens.t
+fun Panel(modifier: Modifier = Modifier, groupMargin: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .padding(horizontal = groupMargin)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(t.card)
-            .drawBehind { if (!t.isDark) drawRect(t.shadow) },
+            .raised(MaterialTheme.shapes.medium),
         content = content,
     )
 }
 
-/** 0.5dp separator, inset to start after the artwork (iOS list rule). */
+/** 0.5dp separator, inset to start after the artwork (list rule kept from the Apple school). */
 @Composable
-fun IosSep(inset: Dp = 16.dp) {
+fun PanelSep(inset: Dp = 16.dp) {
     val t = Tokens.t
     Box(
         Modifier
@@ -175,25 +176,25 @@ fun IosSep(inset: Dp = 16.dp) {
     ) {}
 }
 
-/** Uppercase 13sp section header above a group (iOS Settings). */
+/** Uppercase-feel 13sp medium header above a panel group. */
 @Composable
-fun IosHeader(text: String) {
+fun PanelHead(text: String) {
     val t = Tokens.t
     Text(
         text,
-        style = IosType.medium13.copy(letterSpacing = 0.sp),
+        style = AppType.medium13.copy(letterSpacing = 0.sp),
         color = t.text2,
         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 7.dp),
     )
 }
 
-/** 13sp footnote under a group. */
+/** 13sp footnote under a panel group. */
 @Composable
-fun IosFooter(text: String, modifier: Modifier = Modifier) {
+fun PanelFoot(text: String, modifier: Modifier = Modifier) {
     val t = Tokens.t
     Text(
         text,
-        style = IosType.body13,
+        style = AppType.body13,
         color = t.text2,
         modifier = modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
     )
@@ -211,7 +212,7 @@ fun LargeTitle(text: String, modifier: Modifier = Modifier, trailing: (@Composab
     ) {
         Text(
             text,
-            style = IosType.largeTitle,
+            style = AppType.largeTitle,
             color = t.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -221,7 +222,7 @@ fun LargeTitle(text: String, modifier: Modifier = Modifier, trailing: (@Composab
     }
 }
 
-/** Bold 20/21sp section header with optional count and a right-aligned text action ("See All"). */
+/** Bold 20/21sp section header with optional count and a right-aligned text action. */
 @Composable
 fun SectionHead(
     title: String,
@@ -237,11 +238,11 @@ fun SectionHead(
             .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = IosType.sectionHead, color = t.text, modifier = Modifier.weight(1f))
+        Text(title, style = AppType.sectionHead, color = t.text, modifier = Modifier.weight(1f))
         if (count != null) {
             Text(
                 count.toString(),
-                style = IosType.sectionHead,
+                style = AppType.sectionHead,
                 color = t.text3,
                 modifier = Modifier.padding(start = 7.dp),
             )
@@ -249,7 +250,7 @@ fun SectionHead(
         if (action != null) {
             Text(
                 action,
-                style = IosType.body17,
+                style = AppType.body17,
                 color = t.accentText,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -260,9 +261,9 @@ fun SectionHead(
     }
 }
 
-/** Frosted navigation bar with centred title + back button — pushed full-screen pages. */
+/** Chrome top bar for pushed full-screen pages: bar fill + hairline bottom, centred title + back. */
 @Composable
-fun IosNavBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
     val t = Tokens.t
     val backLabel = stringResource(R.string.back)
     Box(
@@ -289,14 +290,14 @@ fun IosNavBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifie
                         .padding(end = 6.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OIcon(R.drawable.ic_os_chevron, 22.dp, tint = t.accent, modifier = Modifier.rotate(180f))
-                    Text(backLabel, style = IosType.body17, color = t.accent)
+                    OIcon(R.drawable.ic_os_chevron, 22.dp, tint = t.accentText, modifier = Modifier.rotate(180f))
+                    Text(backLabel, style = AppType.body17, color = t.accentText)
                 }
             }
         }
         Text(
             title,
-            style = IosType.navTitle,
+            style = AppType.navTitle,
             color = t.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -310,9 +311,9 @@ fun IosNavBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifie
 
 /* ===================== controls ===================== */
 
-/** App Store "Get"-style tinted capsule (30dp, bold 14sp). */
+/** Capsule button (30dp-ish, bold 14sp). solid=true is THE accent fill of the screen — use once. */
 @Composable
-fun IosPill(
+fun Pill(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -330,7 +331,7 @@ fun IosPill(
     ) {
         Text(
             label,
-            style = IosType.capsule14,
+            style = AppType.capsule14,
             color = when {
                 solid -> t.onAccent
                 danger -> t.danger
@@ -341,30 +342,36 @@ fun IosPill(
     }
 }
 
-/** Selectable tag chip (30dp pill, accent when active). */
+/**
+ * Selectable chip. Active = quiet accent wash + accent ink (NOT a solid accent fill) so the
+ * screen keeps exactly ONE accent-filled control (the primary CTA).
+ */
 @Composable
-fun IosTag(label: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Chip(label: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val t = Tokens.t
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (active) t.accent else t.fill)
+            .background(if (active) t.accentSoft else t.fill)
             .clickable(onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            style = IosType.tag,
-            color = if (active) t.onAccent else t.text,
+            style = AppType.tag,
+            color = if (active) t.accentText else t.text,
             maxLines = 1,
         )
     }
 }
 
-/** iOS segmented control: track fill radius 9, selected segment card/gray with shadow. */
+/**
+ * Segmented control as a depth well: the track is a sunken trough, the selected segment is
+ * a raised card step. Selection literally lifts out of the surface.
+ */
 @Composable
-fun IosSegmented(
+fun Segmented(
     options: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
@@ -373,8 +380,7 @@ fun IosSegmented(
     val t = Tokens.t
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(t.fill)
+            .sunk(RoundedCornerShape(10.dp))
             .padding(2.dp),
     ) {
         options.forEach { option ->
@@ -382,13 +388,9 @@ fun IosSegmented(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(
-                        when {
-                            on && t.isDark -> Color(0xFF636366)
-                            on -> t.card
-                            else -> Color.Transparent
-                        },
+                    .then(
+                        if (on) Modifier.raised(RoundedCornerShape(8.dp))
+                        else Modifier.clip(RoundedCornerShape(8.dp))
                     )
                     .clickable { onSelect(option) }
                     .padding(vertical = 7.dp),
@@ -396,8 +398,8 @@ fun IosSegmented(
             ) {
                 Text(
                     option,
-                    style = if (on) IosType.semibold13 else IosType.medium13,
-                    color = if (on) t.text else t.text,
+                    style = if (on) AppType.semibold13 else AppType.medium13,
+                    color = t.text,
                     maxLines = 1,
                 )
             }
@@ -405,9 +407,9 @@ fun IosSegmented(
     }
 }
 
-/** iOS switch: 51x31, green when on. */
+/** Switch: accent track when on, thumb in the palette's on-ink. */
 @Composable
-fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, contentLabel: String? = null) {
+fun Toggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, contentLabel: String? = null) {
     val t = Tokens.t
     val thumbShift = 20.dp
     val description = contentLabel
@@ -424,14 +426,14 @@ fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, contentLabel
             Modifier
                 .offset(x = if (checked) thumbShift else 0.dp)
                 .size(27.dp)
-                .background(Color.White, CircleShape),
+                .background(t.onAccent, CircleShape),
         )
     }
 }
 
-/** 29dp rounded-square icon tile (iOS Settings rows). */
+/** Rounded-square icon tile for settings/account rows (caller supplies the fill colour). */
 @Composable
-fun IosTile(color: Color, iconRes: Int, modifier: Modifier = Modifier) {
+fun IconTile(color: Color, iconRes: Int, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(29.dp)
@@ -443,7 +445,7 @@ fun IosTile(color: Color, iconRes: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** App Store-style circular progress ring with a stop square; tap = cancel. */
+/** Circular progress ring with a stop square; tap = cancel. Stroke uses the contrast-safe accent grade. */
 @Composable
 fun ProgressRing(
     pct: Int,
@@ -454,8 +456,8 @@ fun ProgressRing(
     cancelLabel: String? = null,
 ) {
     val t = Tokens.t
-    val track = if (onDark) Color.White.copy(alpha = 0.3f) else t.fillHi
-    val col = if (onDark) Color.White else t.accent
+    val track = if (onDark) Color.White.copy(alpha = 0.3f) else t.trough
+    val col = if (onDark) Color.White else t.accentText
     val description = cancelLabel
     Box(
         modifier = modifier
@@ -494,16 +496,16 @@ fun ProgressRing(
     }
 }
 
-/** 4dp rounded linear progress (Downloads active rows). */
+/** 4dp rounded linear progress in a sunken track (Downloads active rows). */
 @Composable
-fun IosBar(pct: Int, modifier: Modifier = Modifier) {
+fun ProgressBar(pct: Int, modifier: Modifier = Modifier) {
     val t = Tokens.t
-    Row(modifier = modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)).background(t.fillHi)) {
+    Row(modifier = modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)).background(t.trough)) {
         Box(
             Modifier
                 .fillMaxWidth((pct.coerceIn(0, 100)) / 100f)
                 .height(4.dp)
-                .background(t.accent, RoundedCornerShape(999.dp)),
+                .background(t.accentText, RoundedCornerShape(999.dp)),
         )
     }
 }
@@ -532,7 +534,7 @@ fun ArtworkThumb(
         OIcon(
             if (kind == DownloadType.AUDIO) R.drawable.ic_os_note else R.drawable.ic_os_photo,
             size = minOf(width, height) * 0.42f,
-            tint = t.accent,
+            tint = t.accentText,
         )
         if (!url.isNullOrBlank()) {
             AsyncImage(
@@ -547,7 +549,7 @@ fun ArtworkThumb(
 
 /* ===================== feedback ===================== */
 
-/** Simple toast state — one text, auto-clears (mockup: 2.4s). */
+/** Simple toast state — one text, auto-clears (2.4s). */
 class ToastState {
     var text by mutableStateOf<String?>(null)
         private set
@@ -573,9 +575,16 @@ fun rememberToastState(): ToastState {
     return state
 }
 
-/** Frosted dark capsule toast, docked above the tab bar. */
+/** Ink that reads on the abyss surface (dark coffee in light mode, near-white in dark). */
 @Composable
-fun IosToast(state: ToastState, modifier: Modifier = Modifier) {
+private fun onAbyss(): Color {
+    val t = Tokens.t
+    return if (t.isDark) t.text else t.bg
+}
+
+/** Abyss capsule toast (deep coffee / deep violet), docked above the tab bar. */
+@Composable
+fun Toast(state: ToastState, modifier: Modifier = Modifier) {
     state.text?.let { message ->
         Box(
             modifier = modifier.fillMaxWidth(),
@@ -584,31 +593,32 @@ fun IosToast(state: ToastState, modifier: Modifier = Modifier) {
             Box(
                 Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xEE28282A))
+                    .background(Tokens.t.abyss)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
-                Text(message, style = IosType.semibold14, color = Color.White, maxLines = 2)
+                Text(message, style = AppType.semibold14, color = onAbyss(), maxLines = 2)
             }
         }
     }
 }
 
-/** Snackbar restyled as the same dark capsule, with an accent action (Undo). */
+/** Snackbar as the same abyss capsule, with an accent action (Undo). */
 @Composable
-fun IosSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
+fun AppSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
+    val t = Tokens.t
     SnackbarHost(hostState, modifier) { data ->
         Box(
             Modifier
                 .padding(horizontal = 24.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xEE28282A))
+                .background(t.abyss)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     data.visuals.message,
-                    style = IosType.semibold14,
-                    color = Color.White,
+                    style = AppType.semibold14,
+                    color = onAbyss(),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -616,8 +626,8 @@ fun IosSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
                 data.visuals.actionLabel?.let { action ->
                     Text(
                         action,
-                        style = IosType.semibold14,
-                        color = Color(0xFF409CFF),
+                        style = AppType.semibold14,
+                        color = if (t.isDark) t.accentText else t.accent,
                         maxLines = 1,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
@@ -630,9 +640,9 @@ fun IosSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
     }
 }
 
-/** iOS alert: dim scrim, 270dp frosted card, centred text, hairline-split button row. */
+/** Confirm dialog: step-2 surface, hairline-split button row, destructive in the danger ink. */
 @Composable
-fun IosAlertDialog(
+fun ConfirmDialog(
     title: String,
     message: String,
     confirmLabel: String,
@@ -651,14 +661,13 @@ fun IosAlertDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .widthIn(max = 280.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (t.isDark) Color(0xEB2C2C2E) else Color(0xEBF8F8F8)),
+                .raised(MaterialTheme.shapes.large, level = 2),
         ) {
             Column {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 19.dp)) {
-                    Text(title, style = IosType.alertTitle, color = t.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(title, style = AppType.alertTitle, color = t.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(4.dp))
-                    Text(message, style = IosType.alertMessage, color = t.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(message, style = AppType.alertMessage, color = t.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 Row(Modifier.fillMaxWidth().height(0.5.dp).background(t.hairline)) {}
                 Row(Modifier.fillMaxWidth().height(44.dp)) {
@@ -669,7 +678,7 @@ fun IosAlertDialog(
                             .clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(dismissLabel ?: stringResource(R.string.cancel), style = IosType.alertButton, color = t.accentText)
+                        Text(dismissLabel ?: stringResource(R.string.cancel), style = AppType.alertButton, color = t.accentText)
                     }
                     Box(
                         Modifier
@@ -686,7 +695,7 @@ fun IosAlertDialog(
                     ) {
                         Text(
                             confirmLabel,
-                            style = IosType.alertButtonBold,
+                            style = AppType.alertButtonBold,
                             color = if (destructive) t.red else t.accentText,
                         )
                     }
@@ -701,7 +710,7 @@ fun IosAlertDialog(
 const val TAB_HOME = 0
 const val TAB_DOWNLOADS = 1
 
-/** Translucent iOS tab bar: Home + Downloads, red badge on Downloads. */
+/** Docked tab bar: Home + Downloads, danger badge on Downloads. Active tab wears the accent. */
 @Composable
 fun AppBottomBar(
     selected: Int,
@@ -727,7 +736,7 @@ fun AppBottomBar(
                 label = homeLabel,
                 iconRes = R.drawable.ic_os_home,
                 selected = selected == TAB_HOME,
-                tint = if (selected == TAB_HOME) t.accent else t.gray,
+                tint = if (selected == TAB_HOME) t.accentText else t.gray,
                 onClick = onHome,
                 modifier = Modifier.weight(1f),
             )
@@ -736,7 +745,7 @@ fun AppBottomBar(
                     label = downloadsLabel,
                     iconRes = R.drawable.ic_os_download,
                     selected = selected == TAB_DOWNLOADS,
-                    tint = if (selected == TAB_DOWNLOADS) t.accent else t.gray,
+                    tint = if (selected == TAB_DOWNLOADS) t.accentText else t.gray,
                     onClick = onDownloads,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -753,7 +762,7 @@ fun AppBottomBar(
                     ) {
                         Text(
                             if (downloadsBadge > 99) "99+" else downloadsBadge.toString(),
-                            style = IosType.semibold12.copy(fontSize = 12.sp),
+                            style = AppType.semibold12.copy(fontSize = 12.sp),
                             color = Color.White,
                         )
                     }
@@ -782,6 +791,6 @@ private fun TabItem(
     ) {
         OIcon(iconRes, 25.dp, tint = tint)
         Spacer(Modifier.height(2.dp))
-        Text(label, style = IosType.tabLabel, color = tint, maxLines = 1)
+        Text(label, style = AppType.tabLabel, color = tint, maxLines = 1)
     }
 }

@@ -2,7 +2,6 @@ package com.open.snaptube.ui.login
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -51,9 +50,10 @@ class LoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         url = intent.getStringExtra(EXTRA_URL) ?: run { finish(); return }
-        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val bg = if (dark) Color.parseColor("#15171F") else Color.parseColor("#E8EDF4")
-        val fg = if (dark) Color.WHITE else Color.parseColor("#151821")
+        // Palette comes from resources (qualifier-resolved): ivory canvas + coffee ink in
+        // Daylight, deep-space canvas + near-white ink in The Deep — same tokens as Compose.
+        val bg = getColor(R.color.window_bg)
+        val fg = getColor(R.color.text_primary)
 
         webView = WebView(this)
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }

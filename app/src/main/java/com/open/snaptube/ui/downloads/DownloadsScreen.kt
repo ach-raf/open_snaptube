@@ -47,20 +47,20 @@ import com.open.snaptube.domain.model.DownloadType
 import com.open.snaptube.download.FriendlyError
 import com.open.snaptube.ui.components.AppBottomBar
 import com.open.snaptube.ui.components.ArtworkThumb
-import com.open.snaptube.ui.components.IosAlertDialog
+import com.open.snaptube.ui.components.ConfirmDialog
 import com.open.snaptube.ui.components.TAB_DOWNLOADS
-import com.open.snaptube.ui.components.IosBar
-import com.open.snaptube.ui.components.IosGroup
-import com.open.snaptube.ui.components.IosPill
-import com.open.snaptube.ui.components.IosSegmented
-import com.open.snaptube.ui.components.IosSep
-import com.open.snaptube.ui.components.IosSnackbarHost
+import com.open.snaptube.ui.components.ProgressBar
+import com.open.snaptube.ui.components.Panel
+import com.open.snaptube.ui.components.Pill
+import com.open.snaptube.ui.components.Segmented
+import com.open.snaptube.ui.components.PanelSep
+import com.open.snaptube.ui.components.AppSnackbarHost
 import com.open.snaptube.ui.components.LargeTitle
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SectionHead
 import com.open.snaptube.ui.components.hostOf
-import com.open.snaptube.ui.theme.IosType
+import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -145,7 +145,7 @@ fun DownloadsScreen(
                     if (doneAll > 0) {
                         Text(
                             stringResource(R.string.clear_short),
-                            style = IosType.body17,
+                            style = AppType.body17,
                             color = Tokens.t.accentText,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
@@ -170,13 +170,13 @@ fun DownloadsScreen(
                     OIcon(R.drawable.ic_os_search, 17.dp, tint = Tokens.t.text3)
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) {
-                            Text(stringResource(R.string.search), style = IosType.body17, color = Tokens.t.text3, maxLines = 1)
+                            Text(stringResource(R.string.search), style = AppType.body17, color = Tokens.t.text3, maxLines = 1)
                         }
                         BasicTextField(
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            textStyle = IosType.body17.copy(color = Tokens.t.text),
+                            textStyle = AppType.body17.copy(color = Tokens.t.text),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(Tokens.t.accent),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -199,7 +199,7 @@ fun DownloadsScreen(
                     stringResource(R.string.filter_audio),
                     stringResource(R.string.filter_images),
                 )
-                IosSegmented(
+                Segmented(
                     options = filterLabels,
                     selected = filterLabels[filter.ordinal],
                     onSelect = { label -> filter = DlFilter.entries[filterLabels.indexOf(label)] },
@@ -216,9 +216,9 @@ fun DownloadsScreen(
                             if (live) stringResource(R.string.downloads_section_active) else stringResource(R.string.downloads_section_queue),
                             count = active.size,
                         )
-                        IosGroup {
+                        Panel {
                             active.forEachIndexed { i, item ->
-                                if (i > 0) IosSep(inset = 106.dp)
+                                if (i > 0) PanelSep(inset = 106.dp)
                                 SwipeToRemove(
                                     enabled = item.status != DownloadStatus.ACTIVE && item.status != DownloadStatus.QUEUED,
                                     onRemove = { removeFromList(item) },
@@ -237,9 +237,9 @@ fun DownloadsScreen(
                     dayGroups(done).forEach { (label, items) ->
                         if (items.isEmpty()) return@forEach
                         SectionHead(dayLabel(label), count = items.size)
-                        IosGroup {
+                        Panel {
                             items.forEachIndexed { i, item ->
-                                if (i > 0) IosSep(inset = 106.dp)
+                                if (i > 0) PanelSep(inset = 106.dp)
                                 SwipeToRemove(
                                     enabled = true,
                                     onRemove = { removeFromList(item) },
@@ -270,7 +270,7 @@ fun DownloadsScreen(
             )
         }
 
-        IosSnackbarHost(
+        AppSnackbarHost(
             hostState = snackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -279,7 +279,7 @@ fun DownloadsScreen(
     }
 
     if (confirmClearFinished) {
-        IosAlertDialog(
+        ConfirmDialog(
             title = stringResource(R.string.clear_finished_confirm_title),
             message = stringResource(R.string.clear_finished_confirm_body),
             confirmLabel = stringResource(R.string.clear_short),
@@ -294,7 +294,7 @@ fun DownloadsScreen(
 
     failAlert?.let { row ->
         val (kind, technical) = remember(row.error) { FriendlyError.parseStored(row.error) }
-        IosAlertDialog(
+        ConfirmDialog(
             title = stringResource(R.string.failed_title),
             message = kindMessage(kind),
             confirmLabel = stringResource(R.string.retry),
@@ -420,7 +420,7 @@ private fun DownloadRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     item.title,
-                    style = IosType.semibold15,
+                    style = AppType.semibold15,
                     color = if (failed) t.text2 else t.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -429,7 +429,7 @@ private fun DownloadRow(
                     DownloadStatus.DONE -> {
                         Text(
                             hostOf(item.url) + " · " + finishedDate(item),
-                            style = IosType.body13,
+                            style = AppType.body13,
                             color = t.text2,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -437,13 +437,13 @@ private fun DownloadRow(
                         )
                         Text(
                             stringResource(R.string.row_tap_to_open),
-                            style = IosType.body13,
+                            style = AppType.body13,
                             color = t.accentText,
                             modifier = Modifier.padding(top = 1.dp),
                         )
                     }
                     DownloadStatus.ACTIVE -> {
-                        IosBar(item.progress, modifier = Modifier.padding(top = 6.dp))
+                        ProgressBar(item.progress, modifier = Modifier.padding(top = 6.dp))
                         val caption = buildString {
                             if (item.progress in 0..100) append(item.progress).append("%")
                             item.speedEta?.let { if (isNotEmpty()) append(" · "); append(it) }
@@ -451,7 +451,7 @@ private fun DownloadRow(
                         if (caption.isNotEmpty()) {
                             Text(
                                 caption,
-                                style = IosType.footnote12,
+                                style = AppType.footnote12,
                                 color = t.text2,
                                 modifier = Modifier.padding(top = 5.dp),
                             )
@@ -459,20 +459,20 @@ private fun DownloadRow(
                     }
                     DownloadStatus.QUEUED -> Text(
                         stringResource(R.string.queue_waiting),
-                        style = IosType.body13,
+                        style = AppType.body13,
                         color = t.text2,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     DownloadStatus.CANCELLED -> Text(
                         stringResource(R.string.status_cancelled),
-                        style = IosType.body13,
+                        style = AppType.body13,
                         color = t.text2,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     DownloadStatus.ERROR -> {
                         Text(
                             if (login) stringResource(R.string.needs_signin) else kindMessage(kind),
-                            style = IosType.body13.copy(lineHeight = 18.sp),
+                            style = AppType.body13.copy(lineHeight = 18.sp),
                             color = if (login) t.accentText else t.danger,
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -481,10 +481,10 @@ private fun DownloadRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (login) {
-                                IosPill(stringResource(R.string.accounts_log_in), solid = true, onClick = onSignIn)
+                                Pill(stringResource(R.string.accounts_log_in), solid = true, onClick = onSignIn)
                             } else {
-                                IosPill(stringResource(R.string.retry), solid = true, onClick = onRetry)
-                                IosPill(stringResource(R.string.err_details), onClick = onDetails)
+                                Pill(stringResource(R.string.retry), solid = true, onClick = onRetry)
+                                Pill(stringResource(R.string.err_details), onClick = onDetails)
                             }
                         }
                     }
@@ -548,14 +548,14 @@ private fun DownloadsEmpty(searching: Boolean) {
         }
         Text(
             if (searching) stringResource(R.string.no_results) else stringResource(R.string.downloads_empty_title),
-            style = IosType.sectionHead.copy(fontSize = 22.sp, letterSpacing = (-0.66).sp),
+            style = AppType.sectionHead.copy(fontSize = 22.sp, letterSpacing = (-0.66).sp),
             color = t.text,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(top = 14.dp),
         )
         Text(
             if (searching) stringResource(R.string.no_results_body) else stringResource(R.string.downloads_empty_body_new),
-            style = IosType.medium15.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 21.sp),
+            style = AppType.medium15.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 21.sp),
             color = t.text2,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp),

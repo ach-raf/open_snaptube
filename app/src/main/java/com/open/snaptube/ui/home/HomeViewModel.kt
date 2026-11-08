@@ -170,6 +170,14 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
         com.open.snaptube.download.DownloadScheduler.enqueue(appContainer.appContext, id)
     }
 
+    /**
+     * Removes a row from the list — row only, files untouched; the same repository mutation
+     * the Downloads screen uses. Never a second delete implementation.
+     */
+    fun remove(id: Long) = appContainer.appScope.launch(Dispatchers.IO) {
+        appContainer.downloadsRepository.delete(id)
+    }
+
     fun setUrl(value: String) {
         _state.update { it.copy(url = value, queuedTitle = null) }
         if (value.isBlank()) _state.update { it.copy(availableHeights = emptyList()) }
