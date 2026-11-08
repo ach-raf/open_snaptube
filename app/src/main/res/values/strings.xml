@@ -203,6 +203,7 @@
     <string name="login_choose_site">Choose a site</string>
     <string name="login_pick_instagram_note">Private posts and stories</string>
     <string name="login_pick_youtube_note">Age-restricted and members-only videos</string>
-    <string name="login_site_label">Site</string>
+    <string name="login_pick_custom">Any other site</string>
+    <string name="login_site_placeholder">e.g. example.com</string>
     <string name="login_site_footer">The login page opens inside the app. Cookies are captured when you finish.</string>
 </resources>
