@@ -19,13 +19,26 @@ import androidx.compose.ui.unit.sp
 /**
  * The ONLY place colours are defined. Screens never use raw hex.
  *
- * Design = OpenSnaptube-Redesign-v5 (design-mockups): Apple's language, no invented identity.
- * Colours are the iOS system palette — systemGroupedBackground / secondarySystemGroupedBackground /
- * label hierarchy / systemBlue — light and true-black dark. NO gradients, NO violet/purple,
- * NO glow (standing user rule). Roboto stands in for SF on Android (mockup footer note).
+ * Design = "Daylight & The Deep" (2026-11-08 identity retheme, user-supplied palette).
+ * The v5 Apple-clone skin (iOS system palette) is gone: the structure keeps what makes Apple
+ * read as quality — 4dp grid discipline, restrained type ramp, single accent, grouped content —
+ * but the surface language is the house DEPTH system (see Depth.kt) and the colours are ours:
+ *
+ *  LIGHT "Daylight" — ivory-mist canvas #F7F3E3, white raised cards, dark-coffee ink #2B2118,
+ *      CAMEL accent #AF9164 with dark-on-tan fills (anti-iOS: no white-on-blue buttons),
+ *      molten-lava #6F1A07 carries danger, silver #B3B6B7 hairlines.
+ *  DARK "The Deep" — the user's teal→violet ramp is a water column, used as DISCRETE tonal
+ *      steps (never a gradient): canvas #212F45 floats at the surface; raised cards SINK below
+ *      it (#272640 → #312244 → #3E1F47); the abyss #4D194D appears only at the bottom chrome
+ *      (dialogs, toasts). Stormy-teal #006466 is the accent; pressed states walk deeper
+ *      (#065A60), bright teal #45B8B0 carries accent text/strokes.
+ *
+ * Rules that survive the retheme: NO gradients, NO violet as accent (violet is surface depth
+ * only), NO glow, exactly ONE accent-filled control per screen, text tiers >= 4.5:1 on their
+ * worst surface (machine-verified — design-mockups/_tools/contrast_check.py).
  */
 
-/** User-selectable theme mode; LIGHT is the default for new installs (v5 mockup default). */
+/** User-selectable theme mode; LIGHT is the default for new installs. */
 enum class ThemeMode(val stored: String) {
     SYSTEM("system"), DARK("dark"), LIGHT("light");
 
@@ -34,87 +47,112 @@ enum class ThemeMode(val stored: String) {
     }
 }
 
-/** One palette instance per dark/light — mirrors the mockup's `PAL` map verbatim. */
-class IosPalette(
+/**
+ * One palette instance per mode. Field names are the design vocabulary — screens read
+ * `t.bg`, `t.card`, `t.accent`… plus the depth ladder (`step2`, `step3`, `abyss`, `trough`)
+ * consumed by Modifier.raised/sunk in Depth.kt.
+ */
+class AppPalette(
     val isDark: Boolean,
-    val bg: Color,          // systemGroupedBackground
-    val card: Color,        // secondarySystemGroupedBackground (inset grouped lists)
-    val fill: Color,        // systemFill (input fields, tag tracks)
-    val fillHi: Color,      // systemFill high-contrast (pressed, progress tracks, switches off)
-    val hairline: Color,    // separator
-    val text: Color,        // label
-    val text2: Color,       // secondaryLabel
-    val text3: Color,       // tertiaryLabel
-    val accent: Color,      // systemBlue (fills)
-    val accentText: Color,  // systemBlue (text on light) — slightly darker/lighter per mode
-    val onAccent: Color,
-    val accentSoft: Color,  // quiet accent wash
+    val bg: Color,          // canvas
+    val card: Color,        // raised step 1 — the standard card surface
+    val step2: Color,       // raised step 2 — cards-on-cards, embedded panels
+    val step3: Color,       // raised step 3 — deepest floating chrome
+    val abyss: Color,       // bottom-of-column surfaces: dialogs, toasts, scrims
+    val trough: Color,      // sunken surface: URL field, progress tracks, pressed wells
+    val fill: Color,        // interactive fill (chips off, inputs at rest)
+    val fillHi: Color,      // pressed/selected neutral fill
+    val hairline: Color,    // 1dp edges where surfaces meet
+    val text: Color,        // primary ink
+    val text2: Color,       // secondary ink  (>= 4.5:1 on worst surface)
+    val text3: Color,       // tertiary ink   (>= 4.5:1 on worst surface)
+    val accent: Color,      // THE accent — large fills (buttons, switch tracks)
+    val accentText: Color,  // accent as text/thin strokes (contrast-safe grade)
+    val accentDeep: Color,  // accent pressed state — one step deeper
+    val onAccent: Color,    // ink on accent fills
+    val accentSoft: Color,  // quiet accent wash (selected chips, badges)
     val success: Color,
     val danger: Color,
-    val green: Color,       // switches
-    val red: Color,         // badges, destructive alerts
+    val green: Color,       // switch-on fill (house: = accent, not iOS green)
+    val red: Color,         // destructive accents, badges
     val orange: Color,
-    val gray: Color,        // inactive tab tint
-    val bar: Color,         // frosted bar fill (near-opaque approximation of the blur)
-    val shadow: Color,      // list-card shadow (light only; dark = none)
-    val heroShadow: Color,  // the live-card shadow (stronger)
+    val gray: Color,        // inactive tab tint (>= 4.5:1 — readable, hue-distinct)
+    val bar: Color,         // floating bar fill (near-opaque, frosted feel without blur)
+    val shadow: Color,      // card shadow
+    val heroShadow: Color,  // hero-card shadow (stronger)
+    val scrim: Color,       // frosted panel over media (site chip on thumbnails)
+    val scrimStrong: Color, // stronger frosted panel over media (hero info bar)
 )
 
-private val Light = IosPalette(
+private val Light = AppPalette(
     isDark = false,
-    bg = Color(0xFFF2F2F7),
-    card = Color(0xFFFFFFFF),
-    fill = Color(0xFFEDEDF1),
-    fillHi = Color(0xFFD1D1D6),
-    hairline = Color(0xFFD9D9DE),
-    text = Color(0xFF000000),
-    text2 = Color(0xFF6C6C70),
-    text3 = Color(0xFF76767B),
-    accent = Color(0xFF007AFF),
-    accentText = Color(0xFF0A66D6),
-    onAccent = Color(0xFFFFFFFF),
-    accentSoft = Color(0x1F007AFF),
-    success = Color(0xFF248A3D),
-    danger = Color(0xFFD70015),
-    green = Color(0xFF34C759),
-    red = Color(0xFFFF3B30),
-    orange = Color(0xFFFF9500),
-    gray = Color(0xFF8E8E93),
-    bar = Color(0xDBF9F9F9),
-    shadow = Color(0x0A000000),
-    heroShadow = Color(0x38000000),
+    bg = Color(0xFFF7F3E3),         // ivory-mist
+    card = Color(0xFFFFFFFF),       // white lift on ivory
+    step2 = Color(0xFFFDFBF2),      // warmer white — panels inside cards
+    step3 = Color(0xFFFBF7EA),      // deepest light chrome
+    abyss = Color(0xFF2B2118),      // dark-coffee surfaces: dialogs/toasts (ink inverted)
+    trough = Color(0xFFEAE3CD),     // sunken ivory
+    fill = Color(0xFFEFE9D6),
+    fillHi = Color(0xFFE2DAC2),
+    hairline = Color(0xFFB3B6B7),   // silver — crisp cool edge on the warm canvas
+    text = Color(0xFF2B2118),       // dark-coffee
+    text2 = Color(0xFF71614F),      // warm taupe        (5.36:1 on ivory)
+    text3 = Color(0xFF7A6B57),      // light taupe       (4.64:1 on ivory)
+    accent = Color(0xFFAF9164),     // camel
+    accentText = Color(0xFF856B42), // deep camel        (5.03:1 on white)
+    accentDeep = Color(0xFF9A7C50), // pressed camel
+    onAccent = Color(0xFF2B2118),   // dark ink ON camel (5.29:1)
+    accentSoft = Color(0x2EAF9164), // camel wash
+    success = Color(0xFF2F7A34),
+    danger = Color(0xFF6F1A07),     // molten-lava
+    green = Color(0xFFAF9164),      // switches are camel in daylight
+    red = Color(0xFF6F1A07),
+    orange = Color(0xFF9A6100),
+    gray = Color(0xFF6E685C),       // 4.97:1 on ivory, hue-distinct from text2
+    bar = Color(0xE6F5F0DF),        // near-opaque ivory chrome
+    shadow = Color(0x142B2118),
+    heroShadow = Color(0x3D2B2118),
+    scrim = Color(0x8C1E1E20),
+    scrimStrong = Color(0x941E1E20),
 )
 
-private val Dark = IosPalette(
+private val Dark = AppPalette(
     isDark = true,
-    bg = Color(0xFF000000),
-    card = Color(0xFF1C1C1E),
-    fill = Color(0xFF2C2C2E),
-    fillHi = Color(0xFF48484A),
-    hairline = Color(0xFF38383A),
-    text = Color(0xFFFFFFFF),
-    text2 = Color(0xFF98989F),
-    text3 = Color(0xFF8E8E93),
-    accent = Color(0xFF0A84FF),
-    accentText = Color(0xFF409CFF),
-    onAccent = Color(0xFFFFFFFF),
-    accentSoft = Color(0x330A84FF),
-    success = Color(0xFF30D158),
-    danger = Color(0xFFFF453A),
-    green = Color(0xFF30D158),
-    red = Color(0xFFFF453A),
-    orange = Color(0xFFFF9F0A),
-    gray = Color(0xFF8E8E93),
-    bar = Color(0xD11D1D1F),
-    shadow = Color(0x00000000),
-    heroShadow = Color(0x99000000),
+    bg = Color(0xFF212F45),         // deep-space-blue — the surface of the water
+    card = Color(0xFF272640),       // space-indigo — step 1 down
+    step2 = Color(0xFF312244),      // midnight-violet — step 2
+    step3 = Color(0xFF3E1F47),      // midnight-violet-2 — step 3
+    abyss = Color(0xFF4D194D),      // deep-purple — the floor (dialogs, toasts)
+    trough = Color(0xFF1A2438),     // below the canvas line
+    fill = Color(0xFF1B3A4B),       // charcoal-blue — shallow interactive fill
+    fillHi = Color(0xFF144552),     // dark-teal-3 — pressed/selected neutral
+    hairline = Color(0xFF3E1F47),   // subtle violet edge
+    text = Color(0xFFF2F5F8),       // 12.3:1 on canvas
+    text2 = Color(0xFFA9BACB),      // 6.79:1 on canvas, 7.35:1 on card
+    text3 = Color(0xFF93A5B8),      // 5.34:1 on canvas
+    accent = Color(0xFF006466),     // stormy-teal
+    accentText = Color(0xFF45B8B0), // bright teal — text/stroke grade (6.08:1 on card)
+    accentDeep = Color(0xFF065A60), // pressed: one step deeper
+    onAccent = Color(0xFFFFFFFF),   // 6.97:1 on stormy-teal
+    accentSoft = Color(0x33006466), // teal wash
+    success = Color(0xFF5CD07A),
+    danger = Color(0xFFFF8A73),
+    green = Color(0xFF006466),      // switches are teal in the deep
+    red = Color(0xFFFF8A73),
+    orange = Color(0xFFF2B33D),
+    gray = Color(0xFF8B9CAF),       // 4.8:1 on canvas
+    bar = Color(0xD9272640),        // floating dock, card tone
+    shadow = Color(0x00000000),     // tone steps carry depth in dark; no gloss
+    heroShadow = Color(0x66000000),
+    scrim = Color(0x8C1E1E20),
+    scrimStrong = Color(0x941E1E20),
 )
 
 val LocalAppPalette = staticCompositionLocalOf { Light }
 
 /** Palette access: `val t = Tokens.t` at the top of a composable, then `t.accent`, `t.fill`… */
 object Tokens {
-    val t: IosPalette
+    val t: AppPalette
         @Composable get() = LocalAppPalette.current
 }
 
@@ -160,10 +198,10 @@ private val DarkScheme = darkColorScheme(
 )
 
 /**
- * Type scale from the mockup (SF sizes; Roboto stands in on Android). Exposed as named styles —
- * screens use these, not ad-hoc TextStyles.
+ * Type ramp — system Roboto, v5 sizes kept (the discipline was right, the skin was wrong).
+ * Exposed as named styles; screens use these, not ad-hoc TextStyles.
  */
-object IosType {
+object AppType {
     val largeTitle = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp, lineHeight = 36.sp)
     val sectionHead = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
     val navTitle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
@@ -189,24 +227,24 @@ object IosType {
 
 // Feed the same styles into MaterialTheme so any leftover M3 widget inherits the scale.
 private fun appTypography() = Typography(
-    displayLarge = IosType.largeTitle,
-    displaySmall = IosType.largeTitle,
-    titleLarge = IosType.sectionHead,
-    titleMedium = IosType.semibold16,
-    titleSmall = IosType.semibold15,
-    bodyLarge = IosType.body17,
-    bodyMedium = IosType.body13,
-    bodySmall = IosType.footnote12,
-    labelLarge = IosType.semibold14,
-    labelMedium = IosType.medium13,
-    labelSmall = IosType.semibold12,
+    displayLarge = AppType.largeTitle,
+    displaySmall = AppType.largeTitle,
+    titleLarge = AppType.sectionHead,
+    titleMedium = AppType.semibold16,
+    titleSmall = AppType.semibold15,
+    bodyLarge = AppType.body17,
+    bodyMedium = AppType.body13,
+    bodySmall = AppType.footnote12,
+    labelLarge = AppType.semibold14,
+    labelMedium = AppType.medium13,
+    labelSmall = AppType.semibold12,
 )
 
 private val shapes = Shapes(
-    extraSmall = RoundedCornerShape(7.dp),
-    small = RoundedCornerShape(9.dp),    // segments, small pills
-    medium = RoundedCornerShape(12.dp),  // inset grouped lists
-    large = RoundedCornerShape(14.dp),   // hero buttons, alerts
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),   // segments, small pills
+    medium = RoundedCornerShape(14.dp),  // cards / panels
+    large = RoundedCornerShape(16.dp),   // dialogs, large controls
     extraLarge = RoundedCornerShape(22.dp), // the live hero card
 )
 
