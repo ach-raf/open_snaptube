@@ -20,10 +20,11 @@ object Spacing {
 
 /** Radius scale — one source of truth for corner geometry. */
 object Radius {
-    val control = 10.dp  // buttons, chips, inputs
+    val control = 14.dp  // buttons, inputs, url bar (was 10 — controls read softer at 56dp heights)
     val row = 14.dp      // list rows, inner cards
     val panel = 20.dp    // cards, panels
     val sheet = 28.dp    // dialogs, sheets
+    val thumb = 16.dp    // media thumbnails
     val pill = 999.dp
 
     /**

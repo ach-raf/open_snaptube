@@ -1,5 +1,7 @@
 package com.open.snaptube.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -7,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -38,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -165,25 +168,84 @@ private fun DepthButton(
     }
 }
 
-/** The CTA — the one loud element per screen. Accent fill, tight depth shadow. */
+/** The CTA — the one loud element per screen. Solid accent fill (no gradients), 56dp, press-scale. */
 @Composable
 fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    subtitle: String? = null,
+    loading: Boolean = false,
 ) {
-    DepthButton(
-        text = text,
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        minHeight = 52.dp,
-        fill = DepthTheme.colors.accent,
-        pressedFill = lerp(DepthTheme.colors.accent, Color.Black, 0.10f),
-        disabledFill = DepthTheme.colors.inset,
-        contentColor = DepthTheme.colors.onAccent,
+    val shape = RoundedCornerShape(Radius.control)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.97f else 1f,
+        animationSpec = spring(stiffness = 600f),
+        label = "cta-press",
     )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .raised(
+                shape,
+                Depth.SMALL,
+                when {
+                    !enabled -> DepthTheme.colors.inset
+                    else -> DepthTheme.colors.accent
+                },
+            )
+            .clip(shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                enabled = enabled && !loading,
+                onClick = onClick,
+            )
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            loading -> CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.5.dp,
+                color = DepthTheme.colors.onAccent,
+            )
+            subtitle != null -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = DepthTheme.colors.onAccent,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = DepthTheme.colors.onAccent.copy(alpha = 0.75f),
+                        maxLines = 1,
+                    )
+                }
+            }
+            else -> Text(
+                text,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) DepthTheme.colors.onAccent else DepthTheme.colors.textMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+        }
+    }
 }
 
 /** Neutral secondary action: elevated tone + hairline, no accent. */
