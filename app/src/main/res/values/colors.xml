@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- window background per ui/theme/Theme.kt palettes (dark first) -->
+    <color name="window_bg">#0B0D12</color>
+    <color name="window_bg_light">#F5F6FA</color>
+    <color name="launcher_bg">#15528F</color>
+</resources>

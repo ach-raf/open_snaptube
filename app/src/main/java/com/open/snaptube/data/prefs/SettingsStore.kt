@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.open.snaptube.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -31,6 +32,7 @@ class SettingsStore(private val context: Context) {
         val AUDIO_BITRATE = stringPreferencesKey("audio_bitrate")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     companion object {
@@ -65,6 +67,17 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setAudioBitrate(bitrate: String) {
         context.settingsDataStore.edit { it[Keys.AUDIO_BITRATE] = bitrate }
+    }
+
+    // ---- appearance ----
+
+    /** Dark is the default for new installs (dark-first media app). */
+    val themeMode: Flow<ThemeMode> = context.settingsDataStore.data.map { p ->
+        ThemeMode.fromStored(p[Keys.THEME_MODE])
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.stored }
     }
 
     // ---- engine update prefs ----

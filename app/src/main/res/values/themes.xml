@@ -2,7 +2,14 @@
 <resources>
     <!-- Window theme only; real styling is in ui/theme (Compose). windowBackground matches the
          Compose bg colour so there is no white flash before the first frame. -->
-    <style name="Theme.App" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#E8EDF4</item>
+    <style name="Theme.App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+    </style>
+
+    <!-- Splash (androidx core-splashscreen): dark bg + the launcher glyph, hands over to Theme.App -->
+    <style name="Theme.App.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/window_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.App</item>
     </style>
 </resources>

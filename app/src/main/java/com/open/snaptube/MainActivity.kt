@@ -10,10 +10,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.open.snaptube.di.SharedUrlEvent
 import com.open.snaptube.ui.nav.AppNavHost
 import com.open.snaptube.ui.theme.AppTheme
+import com.open.snaptube.ui.theme.ThemeMode
 import com.open.snaptube.util.extractUrl
 
 class MainActivity : ComponentActivity() {
@@ -24,11 +28,17 @@ class MainActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
         handleShareIntent(intent)
-        setContent { AppTheme { AppNavHost() } }
+        setContent {
+            val container = (application as OpensnaptubeApp).container
+            val themeMode by container.settingsStore.themeMode
+                .collectAsStateWithLifecycle(initialValue = ThemeMode.DARK)
+            AppTheme(mode = themeMode) { AppNavHost() }
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {

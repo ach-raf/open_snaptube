@@ -12,9 +12,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.open.snaptube.R
 
 /**
  * The ONLY place colours are defined. Screens never use raw hex.
@@ -22,10 +26,20 @@ import androidx.compose.ui.unit.sp
  * Structure = the house depth system: 4 neutral layers dark->light (bg -> base -> elevated ->
  * elevatedHover) plus an inset tone for troughs, a 1dp hairline for edges, and functional colours
  * that carry status ONLY (success/warning/danger) — one accent (the brand blue) for interactive
- * emphasis. No gradients, no glows, no second accent.
+ * emphasis. NO gradients, NO violet/purple, NO glow (user rule 2026-11-08); dark-first neutrals
+ * from the working-app plan so thumbnails carry the colour.
  *
  * Text contrast: muted must stay >= 4.5:1 on bg and base in BOTH palettes.
  */
+
+/** User-selectable theme mode; DARK is the default for new installs (media app = dark-first). */
+enum class ThemeMode(val stored: String) {
+    SYSTEM("system"), DARK("dark"), LIGHT("light");
+
+    companion object {
+        fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.stored == value } ?: DARK
+    }
+}
 
 /** One palette instance per dark/light. Depth layers + status colours, nothing else. */
 class AppPalette(
@@ -49,15 +63,15 @@ class AppPalette(
 )
 
 private val Light = AppPalette(
-    bg = Color(0xFFE8EDF4),
-    base = Color(0xFFF4F7FB),
-    elevated = Color(0xFFFFFFFF),
-    elevatedHover = Color(0xFFF3F7FC),
-    inset = Color(0xFFE0E6EF),
-    hairline = Color(0xFFD3DCE7),
-    text = Color(0xFF1B2430),
-    textMuted = Color(0xFF59636F),   // 5.4:1 on bg — keep >= 4.5
-    textFaint = Color(0xFF5E6873),   // 4.8:1 on bg, 5.2:1 on base — keep >= 4.5
+    bg = Color(0xFFF5F6FA),
+    base = Color(0xFFFFFFFF),
+    elevated = Color(0xFFECEFF6),    // controls/inputs on white cards (surface2)
+    elevatedHover = Color(0xFFE2E7F1),
+    inset = Color(0xFFE7EAF3),
+    hairline = Color(0xFFE1E5EF),
+    text = Color(0xFF12151E),
+    textMuted = Color(0xFF556078),   // >= 4.5:1 on white — keep >= 4.5
+    textFaint = Color(0xFF667089),   // >= 4.5:1 on white — keep >= 4.5
     accent = Color(0xFF15528F),
     onAccent = Color(0xFFFFFFFF),
     accentSoft = Color(0xFFE2ECF7),
@@ -69,15 +83,15 @@ private val Light = AppPalette(
 )
 
 private val Dark = AppPalette(
-    bg = Color(0xFF15171F),
-    base = Color(0xFF1D202B),
-    elevated = Color(0xFF292D3B),
-    elevatedHover = Color(0xFF323747),
-    inset = Color(0xFF12141A),
-    hairline = Color(0xFF3A3E4E),
-    text = Color(0xFFE6E9F2),
-    textMuted = Color(0xFFA2AAB9),   // >= 7:1 on bg
-    textFaint = Color(0xFF8B93A3),   // >= 4.5:1 on base
+    bg = Color(0xFF0B0D12),
+    base = Color(0xFF141821),
+    elevated = Color(0xFF1B2030),
+    elevatedHover = Color(0xFF242A3C),
+    inset = Color(0xFF0E1118),
+    hairline = Color(0xFF262C3D),
+    text = Color(0xFFF2F4FA),
+    textMuted = Color(0xFF9AA3B8),   // >= 7:1 on bg
+    textFaint = Color(0xFF7C869C),   // >= 4.5:1 on base
     accent = Color(0xFF8FBAEE),
     onAccent = Color(0xFF0E2340),
     accentSoft = Color(0xFF243449),
@@ -145,20 +159,31 @@ private val DarkScheme = darkColorScheme(
 )
 
 /**
- * Single type family (system default), hierarchy built only from size / weight / line height.
- * Buttons are SemiBold (Bold reads shouty on a full-width CTA); small uppercase labels get
- * letter-spacing so they scan; body copy gets relaxed line height.
+ * Plus Jakarta Sans (OFL), bundled as one variable TTF; weights are instances of the wght axis.
+ * Scale: Display 28/800 · Title 20/700 · Body 15/500 · Label 13/600 · Caption 12/500.
  */
+private val Jakarta = FontFamily(
+    Font(R.font.plusjakartasans_variable, FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(R.font.plusjakartasans_variable, FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+    Font(R.font.plusjakartasans_variable, FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+    Font(R.font.plusjakartasans_variable, FontWeight.ExtraBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(800))),
+)
+
 private fun appTypography() = Typography(
-    titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp),
-    titleSmall = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
-    labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
+    displaySmall = TextStyle(fontFamily = Jakarta, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 34.sp),
+    titleLarge = TextStyle(fontFamily = Jakarta, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = Jakarta, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
+    bodyMedium = TextStyle(fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
+    bodySmall = TextStyle(fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 19.sp),
+    labelLarge = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+    labelMedium = TextStyle(fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp),
+    labelSmall = TextStyle(fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp),
 )
 
 private val shapes = Shapes(
@@ -170,7 +195,12 @@ private val shapes = Shapes(
 )
 
 @Composable
-fun AppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun AppTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val darkTheme = when (mode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
     val palette = if (darkTheme) Dark else Light
     CompositionLocalProvider(LocalAppPalette provides palette) {
         MaterialTheme(
