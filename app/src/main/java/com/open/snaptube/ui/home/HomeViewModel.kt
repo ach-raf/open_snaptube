@@ -48,6 +48,8 @@ data class HomeUiState(
     /** title of the last queued download; the screen renders it via resources */
     val queuedTitle: String? = null,
     val preview: PreviewState = PreviewState.Idle,
+    /** heights the current URL offers (from the preview); empty = show the default ladder */
+    val availableHeights: List<Int> = emptyList(),
 )
 
 class HomeViewModel(private val app: android.app.Application) : ViewModel() {
@@ -56,10 +58,14 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
-    /** Last 3 downloads for the onboarding Recent strip (Idle state only). */
-    val recent: StateFlow<List<DownloadItemEntity>> = appContainer.downloadsRepository.downloads
-        .map { it.take(3) }
+    /** Full download list: drives the live hero card, the Up Next queue and the tab badge. */
+    val downloads: StateFlow<List<DownloadItemEntity>> = appContainer.downloadsRepository.downloads
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Site keys with saved cookies ("youtube", "instagram", …) for the Works With list. */
+    val signedSites: StateFlow<Set<String>> = appContainer.cookiesRepository.cookies
+        .map { list -> list.map { com.open.snaptube.ui.components.siteKey(it.url) }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     /** True when the device has no usable network. Queuing stays enabled — WorkManager waits. */
     private val _offline = MutableStateFlow(false)
@@ -153,8 +159,20 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
         }
     }
 
+    /** Cancels a queued/active download; same scheduler path as the Downloads screen. */
+    fun cancel(id: Long) = appContainer.appScope.launch(Dispatchers.IO) {
+        com.open.snaptube.download.DownloadScheduler.cancel(appContainer.appContext, id)
+    }
+
+    /** Re-queues a failed download; same repository+scheduler path as the Downloads screen. */
+    fun retry(id: Long) = appContainer.appScope.launch(Dispatchers.IO) {
+        appContainer.downloadsRepository.retry(id)
+        com.open.snaptube.download.DownloadScheduler.enqueue(appContainer.appContext, id)
+    }
+
     fun setUrl(value: String) {
         _state.update { it.copy(url = value, queuedTitle = null) }
+        if (value.isBlank()) _state.update { it.copy(availableHeights = emptyList()) }
         schedulePreview(value)
     }
 
@@ -166,7 +184,7 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
         if (!url.startsWith("http", ignoreCase = true) ||
             CommandBuilder.detectType(url) == DownloadType.IMAGE
         ) {
-            _state.update { it.copy(preview = PreviewState.Idle) }
+            _state.update { it.copy(preview = PreviewState.Idle, availableHeights = emptyList()) }
             return
         }
         previewJob = viewModelScope.launch(Dispatchers.IO) {
@@ -175,11 +193,12 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             try {
                 val cookie = appContainer.cookiesRepository.getCookieFilePathOrNull()
                 val meta = RuntimeManager.runKillable { pid -> MetadataFetcher.fetch(url, cookie, pid) }
-                Log.i(TAG, "preview ready: ${meta.title}")
+                Log.i(TAG, "preview ready: ${meta.title} heights=${meta.availableHeights}")
                 _state.update {
                     it.copy(
                         preview = PreviewState.Ready(meta),
                         type = if (meta.isGallery) DownloadType.GALLERY else it.type,
+                        availableHeights = meta.availableHeights,
                     )
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -187,7 +206,7 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             } catch (e: Exception) {
                 val f = FriendlyError.classify(e.message ?: e.toString())
                 Log.w(TAG, "preview failed: ${f.kind}", e)
-                _state.update { it.copy(preview = PreviewState.Failed(f.kind, f.technical)) }
+                _state.update { it.copy(preview = PreviewState.Failed(f.kind, f.technical), availableHeights = emptyList()) }
             }
         }
     }

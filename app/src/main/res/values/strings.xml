@@ -26,7 +26,7 @@
     <string name="image_hint">Downloads a single image from a direct image URL.</string>
     <string name="gallery_hint">Downloads every image/video of a post or gallery (Instagram album, etc.).</string>
 
-    <string name="downloads_empty_title">No downloads yet</string>
+    <string name="downloads_empty_title">No Downloads Yet</string>
     <string name="downloads_empty_body">Paste a link on Home and it lands here.</string>
 
     <!-- download status chips -->
@@ -60,7 +60,7 @@
 
     <string name="section_download">Download</string>
     <string name="settings_saved_to">Saved to</string>
-    <string name="err_login_required">This needs a login — open Accounts and sign in to the site.</string>
+    <string name="err_login_required">This needs a login — sign in to the site and it retries automatically.</string>
     <string name="err_unavailable">This content is unavailable (private, removed, or region-locked).</string>
     <string name="err_unsupported">This link isn’t supported.</string>
     <string name="err_network">No connection — check your internet and retry.</string>
@@ -98,7 +98,8 @@
     <string name="delete_file_confirm_body">The downloaded file will be removed from your device.</string>
     <string name="confirm">Delete</string>
     <string name="update_and_retry">Update &amp; retry</string>
-    <string name="clear_finished_confirm_body">Remove all done, failed and cancelled downloads from the list? The downloaded files stay on your device.</string>
+    <string name="clear_finished_confirm_title">Clear finished downloads?</string>
+    <string name="clear_finished_confirm_body">Removes finished rows from the list. The files themselves stay in Downloads/OpenSnaptube.</string>
     <string name="accounts_youtube">YouTube</string>
     <string name="accounts_instagram">Instagram</string>
     <string name="accounts_signed_in">Signed in</string>
@@ -132,4 +133,76 @@
     <string name="notif_download_finished">Download finished</string>
     <string name="notif_download_error">Download failed</string>
     <string name="notif_download_cancelled">Download cancelled</string>
+    <!-- ===== v5 redesign (OpenSnaptube-Redesign-v5) ===== -->
+    <string name="queued_toast">Queued — see it in Downloads</string>
+    <string name="preview_fetching">Fetching link…</string>
+    <string name="preview_fetching_hint">Reading the title, artwork and duration</string>
+    <string name="paste_toast">Link pasted</string>
+    <string name="section_now_downloading">Now Downloading</string>
+    <string name="section_up_next">Up Next</string>
+    <string name="see_all">See All</string>
+    <string name="works_with">Works With</string>
+    <string name="works_with_footer">and 1000+ more sites.</string>
+    <string name="home_queue_footer">Downloads run one at a time, so merging video and audio stays fast.</string>
+    <string name="hero_paste_title">Paste a link to start</string>
+    <string name="hero_paste_body">Video, audio, a single image or a whole gallery. Finished files land in your Downloads tab.</string>
+    <string name="site_note_youtube">Video, audio, playlists</string>
+    <string name="site_note_instagram">Posts, reels, galleries</string>
+    <string name="site_note_x">Videos and images</string>
+    <string name="site_note_tiktok">Videos</string>
+    <string name="site_note_reddit">Videos and image sets</string>
+    <string name="site_note_vimeo">Videos</string>
+    <string name="accounts_x">X</string>
+    <string name="accounts_tiktok">TikTok</string>
+    <string name="accounts_reddit">Reddit</string>
+    <string name="accounts_vimeo">Vimeo</string>
+    <string name="accounts_remove">Remove</string>
+    <string name="needs_signin">Needs sign-in</string>
+    <string name="queue_waiting">Waiting</string>
+    <string name="stat_speed">Speed</string>
+    <string name="stat_time_left">Time left</string>
+    <string name="stat_size">Size</string>
+    <string name="failed_title">Download failed</string>
+    <string name="clear_short">Clear</string>
+    <string name="search">Search</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_audio">Audio</string>
+    <string name="filter_images">Images</string>
+    <string name="downloads_section_active">Active</string>
+    <string name="downloads_section_queue">Queue</string>
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <string name="no_results">No Results</string>
+    <string name="no_results_body">Try a different title.</string>
+    <string name="settings_engine_header">Download Engine</string>
+    <string name="settings_accounts_header">Accounts</string>
+    <string name="settings_check_updates">Check for updates now</string>
+    <string name="engine_bundled_footer">Python, FFmpeg and Deno are bundled and run on this device — nothing is sent to a server.</string>
+    <string name="cookies_footer">Cookies are saved on this device only and used automatically for matching sites.</string>
+    <string name="settings_log_in_another">Log in to another site</string>
+    <string name="remove_cookies_title">Remove saved cookies?</string>
+    <string name="remove_cookies_body">You’ll need to log in again before downloading private posts from this site.</string>
+    <string name="cookies_removed_toast">Cookies removed</string>
+    <string name="version_tagline">No account. No tracking.</string>
+    <string name="format_label">Format</string>
+    <string name="format_image_label">Original resolution</string>
+    <string name="format_gallery_label">All media in post</string>
+    <string name="quality_auto">Auto</string>
+    <string name="kbps">kbps</string>
+    <string name="best_prefix">Best</string>
+    <string name="mode_video">Video</string>
+    <string name="mode_audio">Audio</string>
+    <string name="mode_image">Image</string>
+    <string name="mode_gallery">Gallery</string>
+    <string name="login_intro_1_head">Log in inside the app</string>
+    <string name="login_intro_1_body">Sign in on the site itself, the way you normally would.</string>
+    <string name="login_intro_2_head">Saved on this device only</string>
+    <string name="login_intro_2_body">Cookies never leave your phone.</string>
+    <string name="login_intro_3_head">Waiting downloads retry</string>
+    <string name="login_intro_3_body">Failed private posts start again by themselves.</string>
+    <string name="login_choose_site">Choose a site</string>
+    <string name="login_pick_instagram_note">Private posts and stories</string>
+    <string name="login_pick_youtube_note">Age-restricted and members-only videos</string>
+    <string name="login_site_label">Site</string>
+    <string name="login_site_footer">The login page opens inside the app. Cookies are captured when you finish.</string>
 </resources>

@@ -12,124 +12,128 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.open.snaptube.R
 
 /**
  * The ONLY place colours are defined. Screens never use raw hex.
  *
- * Structure = the house depth system: 4 neutral layers dark->light (bg -> base -> elevated ->
- * elevatedHover) plus an inset tone for troughs, a 1dp hairline for edges, and functional colours
- * that carry status ONLY (success/warning/danger) — one accent (the brand blue) for interactive
- * emphasis. NO gradients, NO violet/purple, NO glow (user rule 2026-11-08); dark-first neutrals
- * from the working-app plan so thumbnails carry the colour.
- *
- * Text contrast: muted must stay >= 4.5:1 on bg and base in BOTH palettes.
+ * Design = OpenSnaptube-Redesign-v5 (design-mockups): Apple's language, no invented identity.
+ * Colours are the iOS system palette — systemGroupedBackground / secondarySystemGroupedBackground /
+ * label hierarchy / systemBlue — light and true-black dark. NO gradients, NO violet/purple,
+ * NO glow (standing user rule). Roboto stands in for SF on Android (mockup footer note).
  */
 
-/** User-selectable theme mode; DARK is the default for new installs (media app = dark-first). */
+/** User-selectable theme mode; LIGHT is the default for new installs (v5 mockup default). */
 enum class ThemeMode(val stored: String) {
     SYSTEM("system"), DARK("dark"), LIGHT("light");
 
     companion object {
-        fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.stored == value } ?: DARK
+        fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.stored == value } ?: LIGHT
     }
 }
 
-/** One palette instance per dark/light. Depth layers + status colours, nothing else. */
-class AppPalette(
-    val bg: Color,            // level 0 — page background, troughs sit on it
-    val base: Color,          // level 1 — cards, panels
-    val elevated: Color,      // level 2 — buttons, inputs, floating controls
-    val elevatedHover: Color, // level 3 — pressed/hover step-up
-    val inset: Color,         // sunken: progress troughs, pressed surfaces
-    val hairline: Color,      // 1dp edges that make depth read without gloss
-    val text: Color,
-    val textMuted: Color,
-    val textFaint: Color,     // timestamps, supporting metadata (large enough contrast only)
-    val accent: Color,        // THE brand blue: CTAs, selection, links
+/** One palette instance per dark/light — mirrors the mockup's `PAL` map verbatim. */
+class IosPalette(
+    val isDark: Boolean,
+    val bg: Color,          // systemGroupedBackground
+    val card: Color,        // secondarySystemGroupedBackground (inset grouped lists)
+    val fill: Color,        // systemFill (input fields, tag tracks)
+    val fillHi: Color,      // systemFill high-contrast (pressed, progress tracks, switches off)
+    val hairline: Color,    // separator
+    val text: Color,        // label
+    val text2: Color,       // secondaryLabel
+    val text3: Color,       // tertiaryLabel
+    val accent: Color,      // systemBlue (fills)
+    val accentText: Color,  // systemBlue (text on light) — slightly darker/lighter per mode
     val onAccent: Color,
-    val accentSoft: Color,    // quiet accent wash (selected chips, nav indicator)
-    val onAccentSoft: Color,
+    val accentSoft: Color,  // quiet accent wash
     val success: Color,
-    val warning: Color,
     val danger: Color,
-    val shadow: Color,        // base colour of the two tight depth shadows
+    val green: Color,       // switches
+    val red: Color,         // badges, destructive alerts
+    val orange: Color,
+    val gray: Color,        // inactive tab tint
+    val bar: Color,         // frosted bar fill (near-opaque approximation of the blur)
+    val shadow: Color,      // list-card shadow (light only; dark = none)
+    val heroShadow: Color,  // the live-card shadow (stronger)
 )
 
-private val Light = AppPalette(
-    bg = Color(0xFFF5F6FA),
-    base = Color(0xFFFFFFFF),
-    elevated = Color(0xFFECEFF6),    // controls/inputs on white cards (surface2)
-    elevatedHover = Color(0xFFE2E7F1),
-    inset = Color(0xFFE7EAF3),
-    hairline = Color(0xFFE1E5EF),
-    text = Color(0xFF12151E),
-    textMuted = Color(0xFF556078),   // >= 4.5:1 on white — keep >= 4.5
-    textFaint = Color(0xFF667089),   // >= 4.5:1 on white — keep >= 4.5
-    accent = Color(0xFF15528F),
+private val Light = IosPalette(
+    isDark = false,
+    bg = Color(0xFFF2F2F7),
+    card = Color(0xFFFFFFFF),
+    fill = Color(0xFFEDEDF1),
+    fillHi = Color(0xFFD1D1D6),
+    hairline = Color(0xFFD9D9DE),
+    text = Color(0xFF000000),
+    text2 = Color(0xFF6C6C70),
+    text3 = Color(0xFF76767B),
+    accent = Color(0xFF007AFF),
+    accentText = Color(0xFF0A66D6),
     onAccent = Color(0xFFFFFFFF),
-    accentSoft = Color(0xFFE2ECF7),
-    onAccentSoft = Color(0xFF0B3A6B),
-    success = Color(0xFF1F7A3A),
-    warning = Color(0xFFB35C00),
-    danger = Color(0xFFC62828),
-    shadow = Color(0x33293A52),
+    accentSoft = Color(0x1F007AFF),
+    success = Color(0xFF248A3D),
+    danger = Color(0xFFD70015),
+    green = Color(0xFF34C759),
+    red = Color(0xFFFF3B30),
+    orange = Color(0xFFFF9500),
+    gray = Color(0xFF8E8E93),
+    bar = Color(0xDBF9F9F9),
+    shadow = Color(0x0A000000),
+    heroShadow = Color(0x38000000),
 )
 
-private val Dark = AppPalette(
-    bg = Color(0xFF0B0D12),
-    base = Color(0xFF141821),
-    elevated = Color(0xFF1B2030),
-    elevatedHover = Color(0xFF242A3C),
-    inset = Color(0xFF0E1118),
-    hairline = Color(0xFF262C3D),
-    text = Color(0xFFF2F4FA),
-    textMuted = Color(0xFF9AA3B8),   // >= 7:1 on bg
-    textFaint = Color(0xFF7C869C),   // >= 4.5:1 on base
-    accent = Color(0xFF8FBAEE),
-    onAccent = Color(0xFF0E2340),
-    accentSoft = Color(0xFF243449),
-    onAccentSoft = Color(0xFFC6DDF5),
-    success = Color(0xFF74C58F),
-    warning = Color(0xFFE3A85C),
-    danger = Color(0xFFE57373),
-    shadow = Color(0x66000000),
+private val Dark = IosPalette(
+    isDark = true,
+    bg = Color(0xFF000000),
+    card = Color(0xFF1C1C1E),
+    fill = Color(0xFF2C2C2E),
+    fillHi = Color(0xFF48484A),
+    hairline = Color(0xFF38383A),
+    text = Color(0xFFFFFFFF),
+    text2 = Color(0xFF98989F),
+    text3 = Color(0xFF8E8E93),
+    accent = Color(0xFF0A84FF),
+    accentText = Color(0xFF409CFF),
+    onAccent = Color(0xFFFFFFFF),
+    accentSoft = Color(0x330A84FF),
+    success = Color(0xFF30D158),
+    danger = Color(0xFFFF453A),
+    green = Color(0xFF30D158),
+    red = Color(0xFFFF453A),
+    orange = Color(0xFFFF9F0A),
+    gray = Color(0xFF8E8E93),
+    bar = Color(0xD11D1D1F),
+    shadow = Color(0x00000000),
+    heroShadow = Color(0x99000000),
 )
 
 val LocalAppPalette = staticCompositionLocalOf { Light }
 
-/** Depth-aware palette access: `DepthTheme.colors.elevated`, `DepthTheme.hairline`, etc. */
-object DepthTheme {
-    val colors: AppPalette
+/** Palette access: `val t = Tokens.t` at the top of a composable, then `t.accent`, `t.fill`… */
+object Tokens {
+    val t: IosPalette
         @Composable get() = LocalAppPalette.current
 }
 
-// Map EVERY slot Material 3 uses — otherwise framework defaults leak into buttons,
-// NavigationBar, dialogs and dropdowns.
+// Map every slot Material 3 uses so framework defaults never leak into dialogs/menus.
 private val LightScheme = lightColorScheme(
     primary = Light.accent,
     onPrimary = Light.onAccent,
     secondary = Light.accent,
     onSecondary = Light.onAccent,
-    secondaryContainer = Light.accentSoft,
-    onSecondaryContainer = Light.onAccentSoft,
-    tertiary = Light.warning,
     background = Light.bg,
     onBackground = Light.text,
-    surface = Light.base,
+    surface = Light.card,
     onSurface = Light.text,
-    surfaceVariant = Light.inset,
-    onSurfaceVariant = Light.textMuted,
-    surfaceContainer = Light.base,
+    surfaceVariant = Light.fill,
+    onSurfaceVariant = Light.text2,
+    surfaceContainer = Light.card,
     surfaceContainerLow = Light.bg,
-    surfaceContainerHigh = Light.elevated,
-    surfaceContainerHighest = Light.elevatedHover,
+    surfaceContainerHigh = Light.fill,
+    surfaceContainerHighest = Light.fillHi,
     outline = Light.hairline,
     outlineVariant = Light.hairline,
     error = Light.danger,
@@ -140,58 +144,70 @@ private val DarkScheme = darkColorScheme(
     onPrimary = Dark.onAccent,
     secondary = Dark.accent,
     onSecondary = Dark.onAccent,
-    secondaryContainer = Dark.accentSoft,
-    onSecondaryContainer = Dark.onAccentSoft,
-    tertiary = Dark.warning,
     background = Dark.bg,
     onBackground = Dark.text,
-    surface = Dark.base,
+    surface = Dark.card,
     onSurface = Dark.text,
-    surfaceVariant = Dark.inset,
-    onSurfaceVariant = Dark.textMuted,
-    surfaceContainer = Dark.base,
+    surfaceVariant = Dark.fill,
+    onSurfaceVariant = Dark.text2,
+    surfaceContainer = Dark.card,
     surfaceContainerLow = Dark.bg,
-    surfaceContainerHigh = Dark.elevated,
-    surfaceContainerHighest = Dark.elevatedHover,
+    surfaceContainerHigh = Dark.fill,
+    surfaceContainerHighest = Dark.fillHi,
     outline = Dark.hairline,
     outlineVariant = Dark.hairline,
     error = Dark.danger,
 )
 
 /**
- * Plus Jakarta Sans (OFL), bundled as one variable TTF; weights are instances of the wght axis.
- * Scale: Display 28/800 · Title 20/700 · Body 15/500 · Label 13/600 · Caption 12/500.
+ * Type scale from the mockup (SF sizes; Roboto stands in on Android). Exposed as named styles —
+ * screens use these, not ad-hoc TextStyles.
  */
-private val Jakarta = FontFamily(
-    Font(R.font.plusjakartasans_variable, FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-    Font(R.font.plusjakartasans_variable, FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-    Font(R.font.plusjakartasans_variable, FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-    Font(R.font.plusjakartasans_variable, FontWeight.ExtraBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(800))),
-)
+object IosType {
+    val largeTitle = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp, lineHeight = 36.sp)
+    val sectionHead = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+    val navTitle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+    val body17 = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.3).sp)
+    val medium17 = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+    val semibold16 = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp)
+    val semibold15 = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, lineHeight = 19.sp)
+    val medium15 = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp)
+    val semibold14 = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    val body13 = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp)
+    val medium13 = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    val semibold13 = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    val footnote12 = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal)
+    val semibold12 = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    val tabLabel = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp)
+    val capsule14 = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp)
+    val tag = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    val alertTitle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+    val alertMessage = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp)
+    val alertButton = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Normal)
+    val alertButtonBold = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+}
 
+// Feed the same styles into MaterialTheme so any leftover M3 widget inherits the scale.
 private fun appTypography() = Typography(
-    displaySmall = TextStyle(fontFamily = Jakarta, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 34.sp),
-    titleLarge = TextStyle(fontFamily = Jakarta, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontFamily = Jakarta, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp),
-    titleSmall = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontFamily = Jakarta, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 19.sp),
-    labelLarge = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontFamily = Jakarta, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp),
-    labelSmall = TextStyle(fontFamily = Jakarta, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp),
+    displayLarge = IosType.largeTitle,
+    displaySmall = IosType.largeTitle,
+    titleLarge = IosType.sectionHead,
+    titleMedium = IosType.semibold16,
+    titleSmall = IosType.semibold15,
+    bodyLarge = IosType.body17,
+    bodyMedium = IosType.body13,
+    bodySmall = IosType.footnote12,
+    labelLarge = IosType.semibold14,
+    labelMedium = IosType.medium13,
+    labelSmall = IosType.semibold12,
 )
 
 private val shapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),   // controls: buttons, chips
-    medium = RoundedCornerShape(14.dp),  // rows, inner cards (inner radius = outer - padding)
-    large = RoundedCornerShape(20.dp),   // panels, cards
-    extraLarge = RoundedCornerShape(28.dp), // dialogs, bottom sheets
+    extraSmall = RoundedCornerShape(7.dp),
+    small = RoundedCornerShape(9.dp),    // segments, small pills
+    medium = RoundedCornerShape(12.dp),  // inset grouped lists
+    large = RoundedCornerShape(14.dp),   // hero buttons, alerts
+    extraLarge = RoundedCornerShape(22.dp), // the live hero card
 )
 
 @Composable

@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val container = (application as OpensnaptubeApp).container
             val themeMode by container.settingsStore.themeMode
-                .collectAsStateWithLifecycle(initialValue = ThemeMode.DARK)
+                .collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
             AppTheme(mode = themeMode) { AppNavHost() }
         }
     }
