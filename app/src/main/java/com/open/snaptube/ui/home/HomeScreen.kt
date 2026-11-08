@@ -25,12 +25,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -76,6 +81,7 @@ import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SectionHead
 import com.open.snaptube.ui.components.SiteGlyph
 import com.open.snaptube.ui.components.hostOf
+import com.open.snaptube.ui.components.AppSnackbarHost
 import com.open.snaptube.ui.components.rememberReducedMotion
 import com.open.snaptube.ui.components.rememberToastState
 import com.open.snaptube.ui.components.siteKey
@@ -113,19 +119,47 @@ fun HomeScreen(
     val toast = rememberToastState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var failAlert by remember { mutableStateOf<DownloadItemEntity?>(null) }
+    // Row awaiting removal (Undo window) — the delete is deferred until the snackbar settles,
+    // mirroring the Downloads screen's swipe-remove so the mutation path stays identical.
+    var pendingRemove by remember { mutableStateOf<DownloadItemEntity?>(null) }
+    val snackbarHost = remember { SnackbarHostState() }
 
     // queued -> toast (mockup: "Queued — see it in Downloads"); the VM clears the field itself
     LaunchedEffect(state.queuedTitle) {
         if (state.queuedTitle != null) toast.show(context.getString(R.string.queued_toast))
     }
 
-    val live = downloads.firstOrNull { it.status == DownloadStatus.ACTIVE }
-    val rest = downloads.filter { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR }
+    /** Stash a failed row out of the strip with an Undo window; on timeout really delete it. */
+    fun requestRemove(item: DownloadItemEntity) {
+        if (pendingRemove != null) return // one Undo window at a time (same rule as Downloads)
+        pendingRemove = item
+        scope.launch {
+            val result = snackbarHost.showSnackbar(
+                message = context.getString(R.string.removed),
+                actionLabel = context.getString(R.string.undo),
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                pendingRemove = null // restored, nothing deleted
+            } else {
+                pendingRemove?.let { viewModel.remove(it.id) }
+                pendingRemove = null
+            }
+        }
+    }
+
+    val hiddenId = pendingRemove?.id
+    val live = downloads.firstOrNull { it.status == DownloadStatus.ACTIVE && it.id != hiddenId }
+    val rest = downloads.filter {
+        (it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR) && it.id != hiddenId
+    }
     val isEmpty = live == null && rest.isEmpty()
     val badge = downloads.count {
-        it.status == DownloadStatus.ACTIVE || it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR
+        (it.status == DownloadStatus.ACTIVE || it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR) &&
+            it.id != hiddenId
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -171,6 +205,7 @@ fun HomeScreen(
                                 QueueRow(
                                     item = row,
                                     onCancel = { viewModel.cancel(row.id) },
+                                    onRemove = { requestRemove(row) },
                                     onSignIn = { onOpenLogin(siteKey(row.url)) },
                                     onDetails = { failAlert = row },
                                 )
@@ -222,9 +257,15 @@ fun HomeScreen(
             )
         }
 
-        // toast floats above the dock (mockup: bottom 150)
+        // toast + removal snackbar float above the dock (mockup: bottom 150)
         Toast(
             state = toast,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 150.dp),
+        )
+        AppSnackbarHost(
+            hostState = snackbarHost,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 150.dp),
@@ -391,6 +432,7 @@ private fun RowScope.CellDivider() {
 private fun QueueRow(
     item: DownloadItemEntity,
     onCancel: () -> Unit,
+    onRemove: () -> Unit,
     onSignIn: () -> Unit,
     onDetails: () -> Unit,
 ) {
@@ -431,7 +473,23 @@ private fun QueueRow(
         }
         when {
             login -> Pill(stringResource(R.string.accounts_log_in), onClick = onSignIn)
-            failed -> Pill(stringResource(R.string.err_details), onClick = onDetails)
+            failed -> Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Pill(stringResource(R.string.err_details), onClick = onDetails)
+                // failed rows can finally leave the Home strip — same remove+Undo as Downloads
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(t.fill)
+                        .clickable(onClick = onRemove),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OIcon(R.drawable.ic_os_xmark, 13.dp, tint = t.text2)
+                }
+            }
             else -> Box(
                 modifier = Modifier
                     .size(28.dp)
