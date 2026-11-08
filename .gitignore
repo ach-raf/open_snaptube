@@ -16,3 +16,6 @@ release/
 
 # superpowers plan-execution scratch space
 .superpowers/
+
+# design scratch (never shipped)
+design-mockups/
