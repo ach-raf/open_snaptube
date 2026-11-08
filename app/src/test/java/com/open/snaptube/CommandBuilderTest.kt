@@ -1,0 +1,93 @@
+package com.open.snaptube
+
+import com.open.snaptube.data.local.DownloadItemEntity
+import com.open.snaptube.download.CommandBuilder
+import com.open.snaptube.domain.model.DownloadType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CommandBuilderTest {
+
+    private fun item(
+        url: String = "https://youtube.com/watch?v=abc",
+        type: DownloadType = DownloadType.VIDEO,
+        container: String = "",
+        quality: String = "best",
+        bitrate: String = "best",
+    ) = DownloadItemEntity(
+        id = 1, url = url, title = "t", type = type,
+        container = container, quality = quality, bitrate = bitrate,
+        createdAt = 0,
+    )
+
+    private fun args(request: com.open.snaptube.engine.models.YTDLRequest): List<String> =
+        request.buildCommand()
+
+    @Test
+    fun `direct image url is detected as image`() {
+        assertEquals(DownloadType.IMAGE, CommandBuilder.detectType("https://i.imgur.com/x.jpg"))
+        assertEquals(DownloadType.IMAGE, CommandBuilder.detectType("https://site.com/a/b.PNG?x=1"))
+        assertEquals(DownloadType.IMAGE, CommandBuilder.detectType("https://site.com/pic.webp#frag"))
+        assertEquals(DownloadType.VIDEO, CommandBuilder.detectType("https://youtube.com/watch?v=abc"))
+        assertEquals(DownloadType.VIDEO, CommandBuilder.detectType("https://instagram.com/reel/Cxyz/"))
+    }
+
+    @Test
+    fun `video download requests merged best video plus audio`() {
+        val cmd = args(CommandBuilder.buildRequest(item(), "/tmp/dl", null))
+        val f = cmd[cmd.indexOf("-f") + 1]
+        assertTrue("expected bv+ba selector with b fallback, got $f", f.endsWith("+ba/bv*+ba/b"))
+        assertTrue(cmd.contains("--merge-output-format"))
+        assertTrue(cmd.contains("-x").not())
+        assertTrue(cmd.contains("-P"))
+    }
+
+    @Test
+    fun `video quality caps the height`() {
+        val cmd = args(CommandBuilder.buildRequest(item(quality = "720"), "/tmp/dl", null))
+        val f = cmd[cmd.indexOf("-f") + 1]
+        assertTrue("expected height<=720 selector, got $f", f.contains("height<=720"))
+    }
+
+    @Test
+    fun `audio download extracts and converts`() {
+        val cmd = args(CommandBuilder.buildRequest(item(type = DownloadType.AUDIO, container = "mp3", bitrate = "320"), "/tmp/dl", null))
+        assertTrue(cmd.contains("-x"))
+        assertTrue(cmd.contains("--audio-format") && cmd.contains("mp3"))
+        assertTrue(cmd.contains("--audio-quality") && cmd.contains("320K"))
+    }
+
+    @Test
+    fun `image download does no format selection or postprocessing`() {
+        val cmd = args(CommandBuilder.buildRequest(item(url = "https://site.com/pic.png", type = DownloadType.IMAGE), "/tmp/dl", null))
+        assertFalse("image download must not pass -f", cmd.contains("-f"))
+        assertFalse("image download must not pass -x", cmd.contains("-x"))
+        assertFalse("image download must not embed thumbnails", cmd.contains("--embed-thumbnail"))
+        assertTrue(cmd.contains("--no-playlist"))
+    }
+
+    @Test
+    fun `gallery download allows playlists`() {
+        val cmd = args(CommandBuilder.buildRequest(item(type = DownloadType.GALLERY), "/tmp/dl", null))
+        assertTrue(cmd.contains("--yes-playlist"))
+        assertFalse("gallery must not pass --no-playlist", cmd.contains("--no-playlist"))
+        val o = cmd[cmd.indexOf("-o") + 1]
+        assertTrue("gallery output should be numbered per entry, got $o", o.contains("%(playlist_index)s"))
+    }
+
+    @Test
+    fun `cookies file is passed only when provided`() {
+        val withCookies = args(CommandBuilder.buildRequest(item(), "/tmp/dl", "/cache/cookies.txt"))
+        assertTrue(withCookies.contains("--cookies") && withCookies.contains("/cache/cookies.txt"))
+        val withoutCookies = args(CommandBuilder.buildRequest(item(), "/tmp/dl", null))
+        assertFalse(withoutCookies.contains("--cookies"))
+    }
+
+    @Test
+    fun `target dir is passed to -P`() {
+        val cmd = args(CommandBuilder.buildRequest(item(), "/storage/emulated/0/Download/OpenSnaptube", null))
+        assertTrue(cmd.contains("/storage/emulated/0/Download/OpenSnaptube"))
+    }
+}
