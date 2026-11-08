@@ -45,8 +45,14 @@ data class HomeUiState(
     val container: String = CommandBuilder.VIDEO_CONTAINERS.first(),
     val engineReady: Boolean = RuntimeManager.initialized,
     val engineError: String? = null,
-    /** title of the last queued download; the screen renders it via resources */
-    val queuedTitle: String? = null,
+    /**
+     * One-way event counters, NOT sticky flags: the screen shows a toast when they change
+     * and remembers the last consumed value across rotation (rememberSaveable). A sticky
+     * flag re-fired its toast on every re-composition after rotation — the old
+     * "toast comes back" bug. Keep 0 = no event yet.
+     */
+    val queuedEvent: Long = 0,
+    val previewFailEvent: Long = 0,
     val preview: PreviewState = PreviewState.Idle,
     /** heights the current URL offers (from the preview); empty = show the default ladder */
     val availableHeights: List<Int> = emptyList(),
@@ -123,7 +129,7 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
                 if (event.seq == consumedSeq) return@collect
                 consumedSeq = event.seq
                 val detected = CommandBuilder.detectType(event.url)
-                _state.update { it.copy(url = event.url, type = detected, queuedTitle = null) }
+                _state.update { it.copy(url = event.url, type = detected) }
                 schedulePreview(event.url)
                 Log.i(TAG, "consumed shared url (${detected.name}): ${event.url}")
             }
@@ -181,7 +187,7 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
     fun setUrl(value: String) {
         // type is per-URL: reset to the default so a previously detected IMAGE/GALLERY never
         // leaks into a different URL pasted afterwards; the preview re-resolves it
-        _state.update { it.copy(url = value, queuedTitle = null, type = DownloadType.VIDEO) }
+        _state.update { it.copy(url = value, type = DownloadType.VIDEO) }
         if (value.isBlank()) _state.update { it.copy(availableHeights = emptyList()) }
         schedulePreview(value)
     }
@@ -216,12 +222,18 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             } catch (e: Exception) {
                 val f = FriendlyError.classify(e.message ?: e.toString())
                 Log.w(TAG, "preview failed: ${f.kind}", e)
-                _state.update { it.copy(preview = PreviewState.Failed(f.kind, f.technical), availableHeights = emptyList()) }
+                _state.update {
+                    it.copy(
+                        preview = PreviewState.Failed(f.kind, f.technical),
+                        previewFailEvent = it.previewFailEvent + 1,
+                        availableHeights = emptyList(),
+                    )
+                }
             }
         }
     }
 
-    fun setType(value: DownloadType) = _state.update { it.copy(type = value, queuedTitle = null) }
+    fun setType(value: DownloadType) = _state.update { it.copy(type = value) }
     fun setQuality(value: String) = _state.update { it.copy(quality = value) }
     fun setAudioFormat(value: String) = _state.update { it.copy(audioFormat = value) }
     fun setAudioBitrate(value: String) = _state.update { it.copy(audioBitrate = value) }
@@ -256,7 +268,7 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             )
             DownloadScheduler.enqueue(appContainer.appContext, id)
             previewJob?.cancel()
-            _state.update { it.copy(queuedTitle = title, url = "", preview = PreviewState.Idle) }
+            _state.update { it.copy(queuedEvent = it.queuedEvent + 1, url = "", preview = PreviewState.Idle) }
             Log.i(TAG, "queued download $id [$type] $url")
         }
     }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,16 +122,29 @@ fun HomeScreen(
     // this screen's chrome is the tallest (dock + bar) — the shared message host clears it
     LaunchedEffect(Unit) { messenger.bottomOffset = 150.dp }
 
-    // queued -> toast (mockup: "Queued — see it in Downloads"); the VM clears the field itself
-    LaunchedEffect(state.queuedTitle) {
-        if (state.queuedTitle != null) messenger.show(context.getString(R.string.queued_toast))
+    // queued -> toast (mockup: "Queued — see it in Downloads"). The VM raises a one-way
+    // event counter; the counter consumed last time is saved, so rotation re-composition
+    // does NOT re-fire the toast (the old sticky-flag re-pop bug).
+    var queuedToastShownFor by rememberSaveable { mutableStateOf(0L) }
+    LaunchedEffect(state.queuedEvent) {
+        if (state.queuedEvent > queuedToastShownFor) {
+            queuedToastShownFor = state.queuedEvent
+            messenger.show(context.getString(R.string.queued_toast))
+        }
     }
 
-    // a failed preview used to render nothing at all (else -> Unit) — surface it on the host
+    // a failed preview used to render nothing at all (else -> Unit) — surface it on the
+    // host, once per failure event (same counter pattern: no re-pop after rotation)
+    var previewFailShownFor by rememberSaveable { mutableStateOf(0L) }
     val failedPreviewKind = (state.preview as? PreviewState.Failed)?.kind
     if (failedPreviewKind != null) {
         val previewFailedMessage = kindMessage(failedPreviewKind)
-        LaunchedEffect(state.preview) { messenger.show(previewFailedMessage, long = true) }
+        LaunchedEffect(state.previewFailEvent) {
+            if (state.previewFailEvent > previewFailShownFor) {
+                previewFailShownFor = state.previewFailEvent
+                messenger.show(previewFailedMessage, long = true)
+            }
+        }
     }
 
     val live = downloads.firstOrNull { it.status == DownloadStatus.ACTIVE && it.id != hiddenId }
