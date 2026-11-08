@@ -30,6 +30,13 @@ data class DownloadItemEntity(
     val outputPath: String? = null,
     /** all written files after a successful download (galleries produce many) */
     val outputPaths: List<String> = emptyList(),
+    val thumbnailUrl: String? = null,
+    val uploader: String? = null,
+    val durationSec: Long? = null,
+    /** 0..100, -1 = unknown/indeterminate */
+    val progress: Int = -1,
+    /** last reported human text from yt-dlp, e.g. "1.2MiB/s · 0:31 left" */
+    val speedEta: String? = null,
     val createdAt: Long,
     val finishedAt: Long? = null,
 )
