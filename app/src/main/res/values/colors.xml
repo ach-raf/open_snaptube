@@ -2,7 +2,7 @@
 <resources>
     <!-- Window/splash background per ui/theme/Theme.kt: DAYLIGHT (light). The Deep (dark)
          values live in values-night/colors.xml — same resource name, qualifier-resolved. -->
-    <color name="window_bg">#F7F3E3</color>
+    <color name="window_bg">#F4F2EE</color>
     <!-- Primary ink (View-side twin of AppPalette.text; night twin in values-night). -->
     <color name="text_primary">#2B2118</color>
     <!-- Launcher field: stormy-teal (The Deep's accent) — white glyph passes 6.97:1 on it. -->

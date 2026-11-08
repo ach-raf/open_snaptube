@@ -24,14 +24,16 @@ import androidx.compose.ui.unit.sp
  * read as quality — 4dp grid discipline, restrained type ramp, single accent, grouped content —
  * but the surface language is the house DEPTH system (see Depth.kt) and the colours are ours:
  *
- *  LIGHT "Daylight" — ivory-mist canvas #F7F3E3, white raised cards, dark-coffee ink #2B2118,
- *      CAMEL accent #AF9164 with dark-on-tan fills (anti-iOS: no white-on-blue buttons),
- *      molten-lava #6F1A07 carries danger, silver #B3B6B7 hairlines.
- *  DARK "The Deep" — the user's teal→violet ramp is a water column, used as DISCRETE tonal
- *      steps (never a gradient): canvas #212F45 floats at the surface; raised cards SINK below
- *      it (#272640 → #312244 → #3E1F47); the abyss #4D194D appears only at the bottom chrome
- *      (dialogs, toasts). Stormy-teal #006466 is the accent; pressed states walk deeper
- *      (#065A60), bright teal #45B8B0 carries accent text/strokes.
+ *  LIGHT "Daylight" — a NEUTRAL crisp canvas #F4F2EE (user verdict on the first cut: the
+ *      ivory-mist cast read dirty; identity lives in the accents, not a yellowed ground):
+ *      white raised cards, dark-coffee ink #2B2118, CAMEL accent #AF9164 with dark-on-tan
+ *      fills, molten-lava #6F1A07 danger, cool silver hairlines.
+ *  DARK "The Deep" — the ramp's BLUE-TEAL half only (user verdict on the first cut: violet
+ *      surfaces/contours everywhere read shit — violet is banned from dark surfaces now).
+ *      Canvas #212F45 at the surface; raised cards step UP the water column through
+ *      charcoal-blue #1B3A4B → #144552 → #0B525B; the deepest layer (toasts, snackbars)
+ *      sinks BELOW the canvas into #182338. Stormy-teal #006466 is the accent; pressed
+ *      states walk deeper (#065A60); bright teal #4BBDB5 carries accent text/strokes.
  *
  * Rules that survive the retheme: NO gradients, NO violet as accent (violet is surface depth
  * only), NO glow, exactly ONE accent-filled control per screen, text tiers >= 4.5:1 on their
@@ -86,20 +88,20 @@ class AppPalette(
 
 private val Light = AppPalette(
     isDark = false,
-    bg = Color(0xFFF7F3E3),         // ivory-mist
-    card = Color(0xFFFFFFFF),       // white lift on ivory
-    step2 = Color(0xFFFDFBF2),      // warmer white — panels inside cards
-    step3 = Color(0xFFFBF7EA),      // deepest light chrome
-    abyss = Color(0xFF2B2118),      // dark-coffee surfaces: dialogs/toasts (ink inverted)
-    trough = Color(0xFFEAE3CD),     // sunken ivory
-    fill = Color(0xFFEFE9D6),
-    fillHi = Color(0xFFE2DAC2),
-    hairline = Color(0xFFB3B6B7),   // silver — crisp cool edge on the warm canvas
+    bg = Color(0xFFF4F2EE),         // crisp neutral, 2% warm — no yellow cast
+    card = Color(0xFFFFFFFF),       // white lift
+    step2 = Color(0xFFFBFAF8),      // panels inside cards
+    step3 = Color(0xFFF7F5F2),      // deepest light chrome
+    abyss = Color(0xFF2B2118),      // dark-coffee surfaces: toasts/snackbars (ink inverted)
+    trough = Color(0xFFE9E6E0),     // sunken neutral
+    fill = Color(0xFFECEAE4),
+    fillHi = Color(0xFFDFDCD4),
+    hairline = Color(0xFFB8BBBD),   // cool silver — crisp edge on the warm-neutral canvas
     text = Color(0xFF2B2118),       // dark-coffee
-    text2 = Color(0xFF71614F),      // warm taupe        (5.36:1 on ivory)
-    text3 = Color(0xFF7A6B57),      // light taupe       (4.64:1 on ivory)
+    text2 = Color(0xFF6D655C),      // warm gray  (5.12:1 on canvas)
+    text3 = Color(0xFF746C61),      // lighter gray (4.63:1 on canvas)
     accent = Color(0xFFAF9164),     // camel
-    accentText = Color(0xFF856B42), // deep camel        (5.03:1 on white)
+    accentText = Color(0xFF806740), // deep camel  (5.34:1 on white)
     accentDeep = Color(0xFF9A7C50), // pressed camel
     onAccent = Color(0xFF2B2118),   // dark ink ON camel (5.29:1)
     accentSoft = Color(0x2EAF9164), // camel wash
@@ -108,10 +110,10 @@ private val Light = AppPalette(
     green = Color(0xFFAF9164),      // switches are camel in daylight
     red = Color(0xFF6F1A07),
     orange = Color(0xFF9A6100),
-    gray = Color(0xFF6E685C),       // 4.97:1 on ivory, hue-distinct from text2
-    bar = Color(0xE6F5F0DF),        // near-opaque ivory chrome
-    shadow = Color(0x142B2118),
-    heroShadow = Color(0x3D2B2118),
+    gray = Color(0xFF6E685C),       // 4.59:1 on the dock, hue-distinct from text2
+    bar = Color(0xE6EBEAE6),        // near-opaque neutral chrome
+    shadow = Color(0x14000000),     // neutral — coffee shadow tinted the old canvas dirty
+    heroShadow = Color(0x38000000),
     scrim = Color(0x8C1E1E20),
     scrimStrong = Color(0x941E1E20),
 )
@@ -119,19 +121,19 @@ private val Light = AppPalette(
 private val Dark = AppPalette(
     isDark = true,
     bg = Color(0xFF212F45),         // deep-space-blue — the surface of the water
-    card = Color(0xFF272640),       // space-indigo — step 1 down
-    step2 = Color(0xFF312244),      // midnight-violet — step 2
-    step3 = Color(0xFF3E1F47),      // midnight-violet-2 — step 3
-    abyss = Color(0xFF4D194D),      // deep-purple — the floor (dialogs, toasts)
-    trough = Color(0xFF1A2438),     // below the canvas line
-    fill = Color(0xFF1B3A4B),       // charcoal-blue — shallow interactive fill
-    fillHi = Color(0xFF144552),     // dark-teal-3 — pressed/selected neutral
-    hairline = Color(0xFF3E1F47),   // subtle violet edge
+    card = Color(0xFF1B3A4B),       // charcoal-blue — one step up the column
+    step2 = Color(0xFF144552),      // dark-teal-3 — step two (dialogs, embedded panels)
+    step3 = Color(0xFF0B525B),      // dark-teal-2 — step three
+    abyss = Color(0xFF182338),      // below the canvas line: toasts, snackbars
+    trough = Color(0xFF1A2438),     // sunken wells: URL field, progress tracks
+    fill = Color(0xFF162C40),       // chips/inputs at rest, inside cards
+    fillHi = Color(0xFF144552),     // pressed/selected neutral = one step deeper
+    hairline = Color(0xFF3D5A75),   // cool blue edge — the violet contour is banned
     text = Color(0xFFF2F5F8),       // 12.3:1 on canvas
-    text2 = Color(0xFFA9BACB),      // 6.79:1 on canvas, 7.35:1 on card
-    text3 = Color(0xFF93A5B8),      // 5.34:1 on canvas
+    text2 = Color(0xFFACBDCD),      // 6.2:1 on card, 5.45:1 on dialog step2
+    text3 = Color(0xFF95A8B8),      // 4.89:1 on card
     accent = Color(0xFF006466),     // stormy-teal
-    accentText = Color(0xFF45B8B0), // bright teal — text/stroke grade (6.08:1 on card)
+    accentText = Color(0xFF4BBDB5), // bright teal — text/stroke grade (5.27:1 on card)
     accentDeep = Color(0xFF065A60), // pressed: one step deeper
     onAccent = Color(0xFFFFFFFF),   // 6.97:1 on stormy-teal
     accentSoft = Color(0x33006466), // teal wash
@@ -140,8 +142,8 @@ private val Dark = AppPalette(
     green = Color(0xFF006466),      // switches are teal in the deep
     red = Color(0xFFFF8A73),
     orange = Color(0xFFF2B33D),
-    gray = Color(0xFF8B9CAF),       // 4.8:1 on canvas
-    bar = Color(0xD9272640),        // floating dock, card tone
+    gray = Color(0xFF9DB0C2),       // inactive tabs, >=4.5:1 on the dock
+    bar = Color(0xD91B3A4B),        // floating dock, card tone
     shadow = Color(0x00000000),     // tone steps carry depth in dark; no gloss
     heroShadow = Color(0x66000000),
     scrim = Color(0x8C1E1E20),
