@@ -55,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -188,11 +187,14 @@ fun HomeScreen(
                             .clickable(onClick = onOpenSettings),
                         contentAlignment = Alignment.Center,
                     ) {
-                        OIcon(R.drawable.ic_os_gear, 20.dp, tint = Tokens.t.accent)
+                        OIcon(R.drawable.ic_os_gear, 20.dp, tint = Tokens.t.accentText)
                     }
                 }
 
                 if (composing) {
+                    // both tabs start content 10dp under the title block (Downloads' search
+                    // field rhythm) — the preview card must not sit glued to the title
+                    Spacer(Modifier.height(10.dp))
                     when (val preview = state.preview) {
                         is PreviewState.Ready -> PreviewCard(
                             meta = preview.meta,
@@ -352,14 +354,14 @@ private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
             }
         }
 
-        // site chip, top-left, frosted dark
+        // site chip, top-left, frosted dark (same paddings as the preview card chip)
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(14.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(t.scrim)
-                .padding(start = 8.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
+                .padding(start = 8.dp, end = 11.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -433,7 +435,7 @@ private fun RowScope.StatCell(value: String, label: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = AppType.medium17, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, style = AppType.footnote12, color = t.text2, modifier = Modifier.padding(top = 1.dp))
+        Text(label, style = AppType.footnote12, color = t.text2, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -444,7 +446,7 @@ private fun RowScope.CellDivider() {
         Modifier
             .width(0.5.dp)
             .height(40.dp)
-            .background(t.hairline)
+            .background(if (t.isDark) t.hairline else t.hairline.copy(alpha = 0.55f))
             .align(Alignment.CenterVertically),
     ) {}
 }
@@ -466,11 +468,11 @@ private fun QueueRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ArtworkThumb(item.thumbnailUrl, item.type, 64.dp, 38.dp, 7.dp)
+        ArtworkThumb(item.thumbnailUrl, item.type, 64.dp, 38.dp, 8.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 item.title,
@@ -545,18 +547,18 @@ private fun EmptyHero() {
                 .background(t.accentSoft),
             contentAlignment = Alignment.Center,
         ) {
-            OIcon(R.drawable.ic_os_link, 24.dp, tint = t.accent)
+            OIcon(R.drawable.ic_os_link, 24.dp, tint = t.accentText)
         }
         Text(
             stringResource(R.string.hero_paste_title),
-            style = AppType.sectionHead.copy(fontSize = 19.sp, letterSpacing = (-0.57).sp),
+            style = AppType.emptyTitle,
             color = t.text,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 10.dp),
         )
         Text(
             stringResource(R.string.hero_paste_body),
-            style = AppType.body13.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 18.sp),
+            style = AppType.body13,
             color = t.text2,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),
@@ -584,7 +586,7 @@ private fun WorksWithChipsRow(signed: Set<String>) {
                     .background(t.fill)
                     .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SiteGlyph(site.key, 16.dp, tint = t.text)
                 Text(stringResource(site.nameRes), style = AppType.semibold13, color = t.text, maxLines = 1)
@@ -699,13 +701,13 @@ private fun FieldDock(
                     Box(
                         modifier = Modifier
                             .height(34.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(RoundedCornerShape(999.dp))
                             .background(t.important)
                             .clickable(onClick = onPaste)
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.paste), style = AppType.semibold14.copy(fontSize = 15.sp), color = t.onImportant)
+                        Text(stringResource(R.string.paste), style = AppType.semibold15, color = t.onImportant)
                     }
                 }
             }
@@ -727,13 +729,13 @@ private fun FormatRow(state: HomeUiState, callbacks: DockCallbacks) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.format_label), style = AppType.medium15.copy(fontSize = 15.sp), color = t.text)
+            Text(stringResource(R.string.format_label), style = AppType.medium15, color = t.text)
             Spacer(Modifier.weight(1f))
-            Text(formatLabel(state), style = AppType.medium15.copy(fontSize = 15.sp), color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(formatLabel(state), style = AppType.medium15, color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             OIcon(
                 R.drawable.ic_os_chevron,
                 15.dp,
@@ -742,7 +744,7 @@ private fun FormatRow(state: HomeUiState, callbacks: DockCallbacks) {
             )
         }
         AnimatedVisibility(visible = expanded) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 Segmented(
                     options = listOf(videoLabel, audioLabel, imageLabel, galleryLabel),
                     selected = when (state.type) {
@@ -762,27 +764,27 @@ private fun FormatRow(state: HomeUiState, callbacks: DockCallbacks) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 when (state.type) {
-                    DownloadType.VIDEO -> Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    DownloadType.VIDEO -> Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             // chips follow the URL: the heights yt-dlp reported, Auto last
                             qualityChoices(state).forEach { q ->
                                 val label = if (q == "best") stringResource(R.string.quality_auto) else q + "p"
                                 Chip(label, active = state.quality == q, onClick = { callbacks.onSetQuality(q) })
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CommandBuilder.VIDEO_CONTAINERS.forEach { c ->
                                 Chip(c, active = state.container == c, onClick = { callbacks.onSetContainer(c) })
                             }
                         }
                     }
-                    DownloadType.AUDIO -> Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    DownloadType.AUDIO -> Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CommandBuilder.AUDIO_FORMATS.forEach { f ->
                                 Chip(f, active = state.audioFormat == f, onClick = { callbacks.onSetAudioFormat(f) })
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CommandBuilder.AUDIO_BITRATES.forEach { b ->
                                 val label = if (b == "best") stringResource(R.string.quality_auto) else b + " " + stringResource(R.string.kbps)
                                 Chip(label, active = state.audioBitrate == b, onClick = { callbacks.onSetAudioBitrate(b) })
@@ -956,7 +958,7 @@ private fun PreviewCard(
                     color = t.text2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
 
@@ -1031,7 +1033,7 @@ private fun GalleryEntryStrip(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                OIcon(R.drawable.ic_os_check, 18.dp, tint = t.accent)
+                OIcon(R.drawable.ic_os_check, 18.dp, tint = t.accentText)
                 Text(stringResource(R.string.choose_items), style = AppType.semibold13, color = t.accentText, maxLines = 1)
                 Text(stringResource(R.string.items_count, meta.entries.size), style = AppType.footnote12, color = t.text2, maxLines = 1)
             }
@@ -1170,7 +1172,7 @@ private fun PreviewFailedCard(kind: FriendlyError.Kind, onRetry: () -> Unit) {
                 Box(
                     Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(t.fill),
                     contentAlignment = Alignment.Center,
                 ) {
