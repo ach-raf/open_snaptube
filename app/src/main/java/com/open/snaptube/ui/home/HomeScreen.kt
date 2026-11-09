@@ -86,6 +86,7 @@ import com.open.snaptube.ui.components.SectionHead
 import com.open.snaptube.ui.components.SiteGlyph
 import com.open.snaptube.ui.components.TopBar
 import com.open.snaptube.ui.components.UiMessenger
+import com.open.snaptube.ui.components.formatDuration
 import com.open.snaptube.ui.components.hostOf
 import com.open.snaptube.ui.components.rememberReducedMotion
 import com.open.snaptube.ui.components.siteKey
@@ -1260,10 +1261,4 @@ private fun GalleryPickerOverlay(
             Text(label, style = AppType.navTitle, color = t.onImportant)
         }
     }
-}
-
-private fun formatDuration(seconds: Long): String {
-    val m = seconds / 60
-    val s = seconds % 60
-    return "%d:%02d".format(java.util.Locale.US, m, s)
 }

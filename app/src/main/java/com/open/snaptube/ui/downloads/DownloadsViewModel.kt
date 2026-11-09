@@ -18,9 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Downloads tab filter chips. */
-enum class DownloadsFilter { ALL, ACTIVE, DONE, FAILED }
-
 class DownloadsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
     private val container = app.container
 
@@ -70,10 +67,12 @@ class DownloadsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
         container.downloadsRepository.clearFinished()
     }
 
-    /** Opens the published file (content:// uri or legacy file path) in a viewer. */
-    /** Opens the published file (content:// uri or legacy file path) in a viewer. */
-    fun openFile(item: DownloadItemEntity) {
-        val raw = item.outputPath ?: return
+    /**
+     * Opens the published file (content:// uri or legacy file path) in a viewer. [path]
+     * selects one file of a gallery; null = the row's primary file.
+     */
+    fun openFile(item: DownloadItemEntity, path: String? = null) {
+        val raw = path ?: item.outputPath ?: return
         // DONE rows published on API 29+ store a content:// uri; older installs store a file path
         val uri = if (raw.startsWith("content://")) {
             android.net.Uri.parse(raw)
@@ -89,9 +88,9 @@ class DownloadsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
             .onFailure { android.util.Log.w("DownloadsViewModel", "no app can open $raw", it) }
     }
 
-    /** Shares the published file via the system share sheet. */
-    fun shareFile(item: DownloadItemEntity) {
-        val raw = item.outputPath ?: return
+    /** Shares the published file via the system share sheet; [path] picks a gallery file. */
+    fun shareFile(item: DownloadItemEntity, path: String? = null) {
+        val raw = path ?: item.outputPath ?: return
         val uri = if (raw.startsWith("content://")) {
             android.net.Uri.parse(raw)
         } else {
