@@ -1,29 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Download arrow into a tray, white on the solid brand-blue background layer.
-     Glyph kept inside the 66dp adaptive-icon safe zone (center 54,54, extent ~38..70). -->
+<!-- The Basalt mark: a tangerine ring on the flint background layer (day). The night
+     variant lives in drawable-night/ — the same ring in coffee blue on graphite.
+     Ring outer edge (radius 24dp + 3dp stroke = 27dp) stays inside the 66dp
+     adaptive-icon safe zone (center 54,54). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- shaft -->
     <path
-        android:pathData="M54,38 L54,58"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
-    <!-- arrowhead -->
-    <path
-        android:pathData="M45,51 L54,61 L63,51"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- tray -->
-    <path
-        android:pathData="M43,68 L43,72 L65,72 L65,68"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M54,30 a24,24 0 1,0 0,48 a24,24 0 1,0 0,-48"
+        android:strokeColor="#E0752B"
+        android:strokeWidth="6" />
 </vector>

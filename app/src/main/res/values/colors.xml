@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window/splash background per ui/theme/Theme.kt: DAYLIGHT (light). The Deep (dark)
+    <!-- Window/splash background per ui/theme/Theme.kt: DAYLIGHT (light). Basalt (dark)
          values live in values-night/colors.xml — same resource name, qualifier-resolved. -->
     <color name="window_bg">#F2F3F4</color>
     <!-- Primary ink (View-side twin of AppPalette.text; night twin in values-night). -->
     <color name="text_primary">#222D37</color>
-    <!-- Launcher field: stormy-teal (The Deep's accent) — white glyph passes 6.97:1 on it. -->
-    <color name="launcher_bg">#006466</color>
+    <!-- Launcher field: flint — the Basalt mark is a tangerine ring on flint
+         (at night: graphite tile + coffee-blue ring, see values-night + drawable-night). -->
+    <color name="launcher_bg">#F2F3F4</color>
 </resources>

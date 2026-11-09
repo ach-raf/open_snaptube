@@ -83,12 +83,12 @@ fun rememberReducedMotion(): Boolean {
 }
 
 /**
- * The house kit — primitives of the "Daylight & The Deep" identity (2026-11-08 retheme).
+ * The house kit — primitives of the "Daylight & Basalt" identity (2026-11-09 redesign).
  * Every screen composes from THESE components. What we kept from the Apple school: 16dp
  * margins, restrained type ramp, single accent, grouped content, generous radii. What is
- * ours: elevation = discrete palette tone steps via Modifier.raised/sunk (Depth.kt), the
- * camel-with-coffee-ink accent fill (light) and the teal water-column (dark), and deep
- * coffee/violet "abyss" capsules for transient surfaces (toast, snackbar).
+ * ours: elevation = discrete palette tone steps via Modifier.raised/sunk (Depth.kt),
+ * coffee-blue interaction accents on both grounds (tangerine reserved for the important
+ * actions), and graphite "abyss" capsules for transient surfaces (toast, snackbar).
  */
 
 /** Stroke icon from the shared vector set, tinted. */
@@ -308,8 +308,8 @@ fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) 
 
 /**
  * Capsule button (30dp-ish, bold 14sp). solid=true is THE accent fill of the screen — use
- * once. important=true marks an IMPORTANT action (log in / retry): tangerine fill in
- * Daylight, the regular accent in the Deep.
+ * once. important=true marks an IMPORTANT action (log in / retry): the tangerine fill,
+ * in both themes.
  */
 @Composable
 fun Pill(
@@ -587,7 +587,9 @@ fun AppSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
                     Text(
                         action,
                         style = AppType.semibold14,
-                        color = if (t.isDark) t.accentText else t.accent,
+                        // accentAbyss is the text-grade accent that survives the abyss
+                        // capsule in BOTH themes (accentText is tuned for cards).
+                        color = t.accentAbyss,
                         maxLines = 1,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Basalt night variant of the launcher mark: the ring turns coffee blue on the
+     graphite background layer (@color/launcher_bg in values-night). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54,30 a24,24 0 1,0 0,48 a24,24 0 1,0 0,-48"
+        android:strokeColor="#2589D8"
+        android:strokeWidth="6" />
+</vector>

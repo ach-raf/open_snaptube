@@ -19,28 +19,27 @@ import androidx.compose.ui.unit.sp
 /**
  * The ONLY place colours are defined. Screens never use raw hex.
  *
- * Design = "Daylight & The Deep" (2026-11-08 identity retheme, user-supplied palette).
- * The v5 Apple-clone skin (iOS system palette) is gone: the structure keeps what makes Apple
- * read as quality — 4dp grid discipline, restrained type ramp, single accent, grouped content —
- * but the surface language is the house DEPTH system (see Depth.kt) and the colours are ours:
+ * Design = "Daylight & Basalt" (2026-11-09 redesign, user-approved:
+ * design-mockups/redesign-2026-11-09/). Supersedes "Daylight & The Deep" (2026-11-08):
+ * the teal water column retires entirely, and with it the camel accent — nothing teal,
+ * nothing violet returns.
  *
- *  LIGHT "Daylight" — a NEUTRAL crisp canvas #F2F3F4 (user verdict on the first cut: the
- *      ivory-mist cast read dirty; identity lives in the accents, not a yellowed ground —
- *      and the 2026-11-08 "coffee blue" refinement cooled the neutrals instead: flint
- *      canvas, coffee-blue ink #222D37, blue-silver hairlines):
- *      white raised cards, COFFEE-BLUE ink/slate tiers, CAMEL accent #AF9164 for ordinary
- *      interaction, molten-lava #6F1A07 danger — and TANGERINE #E0752B reserved for the
- *      important things (primary CTAs, sign-in prompts): one loud hue, used sparingly.
- *  DARK "The Deep" — the ramp's BLUE-TEAL half only (user verdict on the first cut: violet
- *      surfaces/contours everywhere read shit — violet is banned from dark surfaces now).
- *      Canvas #212F45 at the surface; raised cards step UP the water column through
- *      charcoal-blue #1B3A4B → #144552 → #0B525B; the deepest layer (toasts, snackbars)
- *      sinks BELOW the canvas into #182338. Stormy-teal #006466 is the accent; pressed
- *      states walk deeper (#065A60); bright teal #4BBDB5 carries accent text/strokes.
+ *  LIGHT "Daylight" — the approved neutrals stand: crisp flint canvas #F2F3F4 (zero
+ *      yellow cast), white raised cards, COFFEE-BLUE ink #222D37 and slate tiers,
+ *      blue-silver hairlines, molten-lava #6F1A07 danger. One change: COFFEE BLUE
+ *      #2589D8 takes the interaction role camel held — fills, switches, links
+ *      (#1668A8 text grade), a 16% wash for selected chips.
+ *  DARK "Basalt" — new from the canvas up: graphite stone #101418; raised cards step
+ *      UP the stone #171C21 → #1E242A → #262D34; wells sink BELOW the canvas (#0B0F12
+ *      trough, #0A0D10 abyss for toasts/snackbars); the #333B42 hairline carries every
+ *      dark edge (see Depth.kt). Same coffee blue on the quiet interactions; pressed
+ *      walks deeper (#1B6FAF); bright #66ACE2 carries accent text/strokes.
+ *  BOTH — TANGERINE #E0752B is THE important-actions hue (primary CTA, log in /
+ *      retry): one loud fill per screen, every other control stays quiet coffee blue.
  *
- * Rules that survive the retheme: NO gradients, NO violet as accent (violet is surface depth
- * only), NO glow, exactly ONE accent-filled control per screen, text tiers >= 4.5:1 on their
- * worst surface (machine-verified — design-mockups/_tools/contrast_check.py).
+ * Rules that survive the retheme: NO gradients, NO violet, NO glow, exactly ONE
+ * accent-filled control per screen, text tiers >= 4.5:1 on their worst surface
+ * (machine-verified — design-mockups/_tools/contrast_check_basalt.py).
  */
 
 /** User-selectable theme mode; LIGHT is the default for new installs. */
@@ -76,6 +75,7 @@ class AppPalette(
     val accentDeep: Color,  // accent pressed state — one step deeper
     val onAccent: Color,    // ink on accent fills
     val accentSoft: Color,  // quiet accent wash (selected chips, badges)
+    val accentAbyss: Color, // accent actions on abyss capsules (snackbar Undo)
     val success: Color,
     val danger: Color,
     val green: Color,       // switch-on fill (house: = accent, not iOS green)
@@ -105,14 +105,15 @@ private val Light = AppPalette(
     text = Color(0xFF222D37),       // deep coffee-blue ink
     text2 = Color(0xFF5A6671),      // coffee-blue gray (5.29:1 on canvas)
     text3 = Color(0xFF5C6873),      // lighter slate (4.55:1 worst surface)
-    accent = Color(0xFFAF9164),     // camel
-    accentText = Color(0xFF806740), // deep camel  (4.50:1 worst surface)
-    accentDeep = Color(0xFF9A7C50), // pressed camel
-    onAccent = Color(0xFF2B2118),   // dark coffee ink ON camel (5.29:1)
-    accentSoft = Color(0x2EAF9164), // camel wash
+    accent = Color(0xFF2589D8),     // coffee blue — fills, switches
+    accentText = Color(0xFF1668A8), // deep coffee blue — links/strokes (4.5:1+ on light surfaces)
+    accentDeep = Color(0xFF1D74B8), // pressed: one step deeper
+    onAccent = Color(0xFF0A1B29),   // dark coffee-blue ink ON blue fills (4.70:1)
+    accentSoft = Color(0x292589D8), // blue wash (16%) for selected chips
+    accentAbyss = Color(0xFF66ACE2),// snackbar action on the abyss capsule (6.0:1)
     success = Color(0xFF2B7531),    // 4.80:1 worst surface on the cooler fills
     danger = Color(0xFF6F1A07),     // molten-lava
-    green = Color(0xFFAF9164),      // switches are camel in daylight
+    green = Color(0xFF2589D8),      // switches are coffee blue in daylight
     red = Color(0xFF6F1A07),
     important = Color(0xFFE0752B),      // tangerine — the important actions
     importantText = Color(0xFFA4520C),  // deep tangerine (4.67:1 worst surface)
@@ -127,35 +128,36 @@ private val Light = AppPalette(
 
 private val Dark = AppPalette(
     isDark = true,
-    bg = Color(0xFF212F45),         // deep-space-blue — the surface of the water
-    card = Color(0xFF1B3A4B),       // charcoal-blue — one step up the column
-    step2 = Color(0xFF144552),      // dark-teal-3 — step two (dialogs, embedded panels)
-    step3 = Color(0xFF0B525B),      // dark-teal-2 — step three
-    abyss = Color(0xFF182338),      // below the canvas line: toasts, snackbars
-    trough = Color(0xFF1A2438),     // sunken wells: URL field, progress tracks
-    fill = Color(0xFF162C40),       // chips/inputs at rest, inside cards
-    fillHi = Color(0xFF144552),     // pressed/selected neutral = one step deeper
-    hairline = Color(0xFF3D5A75),   // cool blue edge — the violet contour is banned
-    text = Color(0xFFF2F5F8),       // 12.3:1 on canvas
-    text2 = Color(0xFFACBDCD),      // 6.2:1 on card, 5.45:1 on dialog step2
-    text3 = Color(0xFF95A8B8),      // 4.89:1 on card
-    accent = Color(0xFF006466),     // stormy-teal
-    accentText = Color(0xFF4BBDB5), // bright teal — text/stroke grade (5.27:1 on card)
-    accentDeep = Color(0xFF065A60), // pressed: one step deeper
-    onAccent = Color(0xFFFFFFFF),   // 6.97:1 on stormy-teal
-    accentSoft = Color(0x33006466), // teal wash
-    success = Color(0xFF5CD07A),
+    bg = Color(0xFF101418),         // graphite canvas — Basalt stone
+    card = Color(0xFF171C21),       // raised step 1
+    step2 = Color(0xFF1E242A),      // step two — dialogs, embedded panels
+    step3 = Color(0xFF262D34),      // step three — dock, floating chrome
+    abyss = Color(0xFF0A0D10),      // below the canvas: toasts, snackbars
+    trough = Color(0xFF0B0F12),     // sunken wells: URL field, progress tracks
+    fill = Color(0xFF1C2227),       // chips/inputs at rest, inside cards
+    fillHi = Color(0xFF252C32),     // pressed/selected neutral
+    hairline = Color(0xFF333B42),   // graphite edge — carries every dark surface step
+    text = Color(0xFFF0F2F4),       // 15.3:1 on card
+    text2 = Color(0xFFA8B1B8),      // 7.9:1 on card, 7.2:1 on dialog step2
+    text3 = Color(0xFF8E989F),      // 5.8:1 on card
+    accent = Color(0xFF2589D8),     // coffee blue — same fill as Daylight
+    accentText = Color(0xFF66ACE2), // bright coffee blue — text/stroke grade (7.0:1 on card)
+    accentDeep = Color(0xFF1B6FAF), // pressed: one step deeper
+    onAccent = Color(0xFF0A1B29),   // ink on blue fills (4.70:1)
+    accentSoft = Color(0x382589D8), // blue wash (22%) for selected chips
+    accentAbyss = Color(0xFF66ACE2),// snackbar action on the abyss capsule (7.9:1)
+    success = Color(0xFF58C46F),
     danger = Color(0xFFFF8A73),
-    green = Color(0xFF006466),      // switches are teal in the deep
+    green = Color(0xFF2589D8),      // switches are coffee blue in Basalt
     red = Color(0xFFFF8A73),
-    // "important" is a Daylight concept: in the Deep it maps onto the stormy-teal accent,
-    // so dark screens render exactly as before the tangerine refinement.
-    important = Color(0xFF006466),      // = Dark.accent
-    importantText = Color(0xFF4BBDB5),  // = Dark.accentText
-    onImportant = Color(0xFFFFFFFF),    // = Dark.onAccent
-    gray = Color(0xFF9DB0C2),       // inactive tabs, >=4.5:1 on the dock
-    bar = Color(0xD91B3A4B),        // floating dock, card tone
-    shadow = Color(0x00000000),     // tone steps carry depth in dark; no gloss
+    // Tangerine is the important-actions hue in BOTH themes now (Basalt ruling): one
+    // loud fill per screen, everything else stays quiet coffee blue.
+    important = Color(0xFFE0752B),      // tangerine — same fill as Daylight
+    importantText = Color(0xFFF09A55),  // bright tangerine text grade (7.7:1 on card)
+    onImportant = Color(0xFF2E1602),    // dark coffee-orange ink ON tangerine (5.5:1)
+    gray = Color(0xFF99A3AB),       // inactive tabs, >=4.5:1 on the dock
+    bar = Color(0xF0171C21),        // floating dock, near-opaque graphite
+    shadow = Color(0x00000000),     // tone steps + hairline carry depth in dark; no gloss
     heroShadow = Color(0x66000000),
     scrim = Color(0x8C1E1E20),
     scrimStrong = Color(0x941E1E20),
