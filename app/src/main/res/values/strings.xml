@@ -94,8 +94,6 @@
     <string name="action_show_in_files">Show in Files</string>
     <string name="action_remove">Remove</string>
     <string name="action_delete_file_too">Delete file too</string>
-    <string name="delete_file_confirm_title">Delete the file too?</string>
-    <string name="delete_file_confirm_body">The downloaded file will be removed from your device.</string>
     <string name="confirm">Delete</string>
     <string name="update_and_retry">Update &amp; retry</string>
     <string name="clear_finished_confirm_title">Clear finished downloads?</string>

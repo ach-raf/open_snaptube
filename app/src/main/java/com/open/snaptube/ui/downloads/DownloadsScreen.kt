@@ -317,7 +317,7 @@ fun DownloadsScreen(
             // one tap away (tap the block to copy it into a bug report)
             details = technical.takeIf { it.isNotBlank() },
             onCopyDetails = {
-                clipboard.setText(android.text.AnnotatedString(technical ?: ""))
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(technical ?: ""))
                 messenger.show(context.getString(R.string.copied_toast))
             },
         )
@@ -591,19 +591,19 @@ private fun DownloadRow(
                 onDismissRequest = { menuOpen = false },
             ) {
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.menu_open), style = AppType.body15, color = t.text) },
+                    text = { Text(stringResource(R.string.menu_open), style = AppType.medium15, color = t.text) },
                     onClick = { menuOpen = false; onOpen() },
                 )
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_share), style = AppType.body15, color = t.text) },
+                    text = { Text(stringResource(R.string.action_share), style = AppType.medium15, color = t.text) },
                     onClick = { menuOpen = false; onShare() },
                 )
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.menu_delete_file), style = AppType.body15, color = t.red) },
+                    text = { Text(stringResource(R.string.menu_delete_file), style = AppType.medium15, color = t.red) },
                     onClick = { menuOpen = false; onDeleteFile() },
                 )
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.menu_remove_list), style = AppType.body15, color = t.text) },
+                    text = { Text(stringResource(R.string.menu_remove_list), style = AppType.medium15, color = t.text) },
                     onClick = { menuOpen = false; onRemoveFromList() },
                 )
             }
