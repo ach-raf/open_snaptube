@@ -131,7 +131,7 @@ fun SettingsScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 15.dp),
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -149,11 +149,11 @@ fun SettingsScreen(
                             maxLines = 1,
                         )
                     }
-                    PanelSep(inset = 55.dp)
+                    PanelSep(inset = 57.dp)
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -170,12 +170,12 @@ fun SettingsScreen(
                             contentLabel = stringResource(R.string.settings_auto_update),
                         )
                     }
-                    PanelSep(inset = 55.dp)
+                    PanelSep(inset = 57.dp)
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clickable(enabled = !state.updating) { viewModel.checkForUpdates() }
-                            .padding(horizontal = 14.dp, vertical = 15.dp),
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -189,7 +189,7 @@ fun SettingsScreen(
                         if (state.updating) {
                             ProgressRing(pct = 25, onClick = {}, size = 22.dp, cancelLabel = null)
                         } else {
-                            OIcon(R.drawable.ic_os_chevron, 15.dp, tint = Tokens.t.fillHi)
+                            OIcon(R.drawable.ic_os_chevron, 15.dp, tint = Tokens.t.text3)
                         }
                     }
                 }
@@ -199,11 +199,11 @@ fun SettingsScreen(
                 PanelHead(stringResource(R.string.settings_accounts_header))
                 Panel {
                     accounts.forEachIndexed { index, account ->
-                        if (index > 0) PanelSep(inset = 62.dp)
+                        if (index > 0) PanelSep(inset = 64.dp)
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -249,7 +249,7 @@ fun SettingsScreen(
                         Modifier
                             .fillMaxWidth()
                             .clickable { onOpenLogin(null) }
-                            .padding(horizontal = 14.dp, vertical = 15.dp),
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -260,7 +260,7 @@ fun SettingsScreen(
                             color = Tokens.t.text,
                             modifier = Modifier.weight(1f),
                         )
-                        OIcon(R.drawable.ic_os_chevron, 15.dp, tint = Tokens.t.fillHi)
+                        OIcon(R.drawable.ic_os_chevron, 15.dp, tint = Tokens.t.text3)
                     }
                 }
                 PanelFoot(stringResource(R.string.cookies_footer))

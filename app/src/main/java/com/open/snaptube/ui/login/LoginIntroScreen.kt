@@ -44,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.open.snaptube.R
 import com.open.snaptube.ui.components.PanelFoot
 import com.open.snaptube.ui.components.Panel
@@ -140,7 +139,7 @@ fun LoginIntroScreen(
             PanelHead(stringResource(R.string.login_choose_site))
             Panel {
                 PICKABLE.forEachIndexed { i, option ->
-                    if (i > 0) PanelSep(inset = 58.dp)
+                    if (i > 0) PanelSep(inset = 60.dp)
                     val isSelected = matchesPreset(site, option)
                     Row(
                         modifier = Modifier
@@ -148,7 +147,7 @@ fun LoginIntroScreen(
                             .clickable {
                                 site = option.host
                             }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -166,7 +165,7 @@ fun LoginIntroScreen(
                             Text(stringResource(option.note), style = AppType.body13, color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (isSelected) {
-                            OIcon(R.drawable.ic_os_check, 20.dp, tint = t.accent)
+                            OIcon(R.drawable.ic_os_check, 20.dp, tint = t.accentText)
                         }
                     }
                 }
@@ -177,7 +176,7 @@ fun LoginIntroScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -225,7 +224,7 @@ fun LoginIntroScreen(
                         }
                     }
                     if (customSelected) {
-                        OIcon(R.drawable.ic_os_check, 20.dp, tint = t.accent)
+                        OIcon(R.drawable.ic_os_check, 20.dp, tint = t.accentText)
                     }
                 }
             }
@@ -280,13 +279,13 @@ private fun FeatureRow(iconRes: Int, headRes: Int, bodyRes: Int) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(Modifier.size(34.dp), contentAlignment = Alignment.TopStart) {
-            OIcon(iconRes, 30.dp, tint = t.accent, modifier = Modifier.padding(top = 2.dp))
+            OIcon(iconRes, 30.dp, tint = t.accentText, modifier = Modifier.padding(top = 2.dp))
         }
         Column {
-            Text(stringResource(headRes), style = AppType.semibold14.copy(fontSize = 15.sp), color = t.text)
+            Text(stringResource(headRes), style = AppType.semibold15, color = t.text)
             Text(
                 stringResource(bodyRes),
-                style = AppType.body13.copy(lineHeight = 19.sp),
+                style = AppType.body15,
                 color = t.text2,
                 modifier = Modifier.padding(top = 1.dp),
             )
