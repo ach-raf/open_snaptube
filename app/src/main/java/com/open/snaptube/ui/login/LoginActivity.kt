@@ -50,8 +50,8 @@ class LoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         url = intent.getStringExtra(EXTRA_URL) ?: run { finish(); return }
-        // Palette comes from resources (qualifier-resolved): ivory canvas + coffee ink in
-        // Daylight, deep-space canvas + near-white ink in The Deep — same tokens as Compose.
+        // Palette comes from resources (qualifier-resolved): flint canvas + coffee-blue ink in
+        // Daylight, graphite canvas + near-white ink in Basalt — same tokens as Compose.
         val bg = getColor(R.color.window_bg)
         val fg = getColor(R.color.text_primary)
 

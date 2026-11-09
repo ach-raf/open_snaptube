@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The Deep: deep-space-blue canvas, matches AppPalette dark bg (no white flash). -->
-    <color name="window_bg">#212F45</color>
+    <!-- Basalt: graphite canvas, matches AppPalette dark bg (no white flash). -->
+    <color name="window_bg">#101418</color>
     <!-- Primary ink for plain-View screens (LoginActivity). -->
-    <color name="text_primary">#F2F5F8</color>
+    <color name="text_primary">#F0F2F4</color>
+    <!-- Launcher field at night: graphite tile (the foreground ring turns coffee blue,
+         see drawable-night/ic_launcher_foreground.xml). -->
+    <color name="launcher_bg">#171C21</color>
 </resources>

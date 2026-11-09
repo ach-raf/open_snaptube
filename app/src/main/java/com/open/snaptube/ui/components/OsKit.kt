@@ -83,12 +83,12 @@ fun rememberReducedMotion(): Boolean {
 }
 
 /**
- * The house kit — primitives of the "Daylight & The Deep" identity (2026-11-08 retheme).
+ * The house kit — primitives of the "Daylight & Basalt" identity (2026-11-09 redesign).
  * Every screen composes from THESE components. What we kept from the Apple school: 16dp
  * margins, restrained type ramp, single accent, grouped content, generous radii. What is
- * ours: elevation = discrete palette tone steps via Modifier.raised/sunk (Depth.kt), the
- * camel-with-coffee-ink accent fill (light) and the teal water-column (dark), and deep
- * coffee/violet "abyss" capsules for transient surfaces (toast, snackbar).
+ * ours: elevation = discrete palette tone steps via Modifier.raised/sunk (Depth.kt),
+ * coffee-blue interaction accents on both grounds (tangerine reserved for the important
+ * actions), and graphite "abyss" capsules for transient surfaces (toast, snackbar).
  */
 
 /** Stroke icon from the shared vector set, tinted. */
@@ -306,7 +306,11 @@ fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) 
 
 /* ===================== controls ===================== */
 
-/** Capsule button (30dp-ish, bold 14sp). solid=true is THE accent fill of the screen — use once. */
+/**
+ * Capsule button (30dp-ish, bold 14sp). solid=true is THE accent fill of the screen — use
+ * once. important=true marks an IMPORTANT action (log in / retry): the tangerine fill,
+ * in both themes.
+ */
 @Composable
 fun Pill(
     label: String,
@@ -314,12 +318,13 @@ fun Pill(
     modifier: Modifier = Modifier,
     solid: Boolean = false,
     danger: Boolean = false,
+    important: Boolean = false,
 ) {
     val t = Tokens.t
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (solid) t.accent else t.fill)
+            .background(if (solid) (if (important) t.important else t.accent) else t.fill)
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
@@ -328,8 +333,10 @@ fun Pill(
             label,
             style = AppType.capsule14,
             color = when {
+                solid && important -> t.onImportant
                 solid -> t.onAccent
                 danger -> t.danger
+                important -> t.importantText
                 else -> t.accentText
             },
             maxLines = 1,
@@ -580,7 +587,9 @@ fun AppSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
                     Text(
                         action,
                         style = AppType.semibold14,
-                        color = if (t.isDark) t.accentText else t.accent,
+                        // accentAbyss is the text-grade accent that survives the abyss
+                        // capsule in BOTH themes (accentText is tuned for cards).
+                        color = t.accentAbyss,
                         maxLines = 1,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))

@@ -233,8 +233,12 @@ fun SettingsScreen(
                                     onClick = { confirmSignOut = account },
                                 )
                             } else {
+                                // Sign-in is an IMPORTANT action: the tangerine fill,
+                                // in both themes (mockup: accounts group, Log in pill).
                                 Pill(
                                     stringResource(R.string.accounts_log_in),
+                                    solid = true,
+                                    important = true,
                                     onClick = { onOpenLogin(account.key) },
                                 )
                             }

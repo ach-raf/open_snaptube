@@ -10,15 +10,16 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * The house depth language — "Daylight & The Deep" (2026-11-08).
+ * The house depth language — "Daylight & Basalt" (2026-11-09 redesign).
  *
  * Elevation is expressed as DISCRETE palette tone steps plus one tight shadow — never
- * gradients, never gloss, never glow. The metaphor is literal in dark mode: surfaces sink
- * below the canvas into the teal→violet water column (card → step2 → step3 → abyss).
+ * gradients, never gloss, never glow. The metaphor is literal in dark mode: surfaces step
+ * UP the graphite stone ladder (card → step2 → step3) while wells sink BELOW the canvas
+ * (trough → abyss); the hairline carries every dark edge.
  *
  *  - [raised] — content lifted off the canvas: cards, panels, the hero, floating bars.
  *  - [sunk]   — content pressed into the surface: the URL field, progress tracks, wells.
- *  Pressed interactive states step one tone DEEPER (light: darker camel; dark: deeper teal)
+ *  Pressed interactive states step one tone DEEPER (a deeper coffee blue in both themes)
  *  via AppPalette.accentDeep — depth responds to touch.
  */
 
@@ -41,7 +42,7 @@ fun depthTone(p: AppPalette, level: Int): androidx.compose.ui.graphics.Color = w
 
 /**
  * Lift [level] steps off the canvas: clip → tight shadow → tone fill → (dark only) a 1dp
- * violet hairline so the step edge stays legible where tone contrast is subtle.
+ * graphite hairline so the step edge stays legible where tone contrast is subtle.
  */
 fun Modifier.raised(shape: Shape, level: Int = DEPTH_STEP1): Modifier = composed {
     val t = Tokens.t

@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by container.settingsStore.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
             // Status/nav bar icon contrast must follow the IN-APP theme (it can diverge from
-            // the system setting): dark ink icons in Daylight, white icons in The Deep.
+            // the system setting): dark ink icons in Daylight, white icons in Basalt.
             val darkIcons = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> false
