@@ -54,4 +54,39 @@ class LinkMetaParserTest {
         assertEquals(emptyList<Int>(), m.availableHeights)
         assertEquals("https://x/1.jpg", m.thumbnail)
     }
+    @Test fun flatEntriesParseIntoTilesWithPositions() {
+        val json = """{"_type":"playlist","title":"mix","entries":[
+            {"id":"1","title":"first","thumbnail":"https://x/1.jpg"},
+            {"id":"2","title":"second","thumbnails":[{"url":"https://x/t2.jpg"},{"url":"https://x/2.jpg"}]}
+        ]}"""
+        val m = LinkMetaParser.parse(json)
+        assertEquals(2, m.entries.size)
+        assertEquals(1, m.entries[0].index)
+        assertEquals("first", m.entries[0].title)
+        assertEquals("https://x/1.jpg", m.entries[0].thumbnail)
+        // falls back to the thumbnails array when the flat thumbnail key is absent
+        assertEquals(2, m.entries[1].index)
+        assertEquals("https://x/t2.jpg", m.entries[1].thumbnail)
+    }
+    @Test fun nullEntriesBecomePlaceholderTilesThatNeedHydration() {
+        // Instagram carousel under --flat-playlist: null image entries must still occupy their
+        // position so the tile count matches and the hydration fetch knows there is work to do
+        val json = """{"_type":"playlist","title":"post","entries":[null,null,{"id":"v1","title":"Video"},null]}"""
+        val m = LinkMetaParser.parse(json)
+        assertEquals(4, m.entries.size)
+        assertEquals(listOf(1, 2, 3, 4), m.entries.map { it.index })
+        assertNull(m.entries[0].thumbnail)
+        assertEquals("Video", m.entries[2].title)
+        assertEquals(true, m.needsEntryHydration())
+    }
+    @Test fun videoJsonHasNoEntriesAndNoHydration() {
+        val m = LinkMetaParser.parse("""{"title":"x","thumbnail":"https://x/1.jpg"}""")
+        assertEquals(emptyList<Any>(), m.entries)
+        assertEquals(false, m.needsEntryHydration())
+    }
+    @Test fun fullGalleryEntriesNeedNoHydration() {
+        val json = """{"_type":"playlist","title":"g","entries":[{"id":"1","thumbnail":"https://x/1.jpg"},{"id":"2","thumbnail":"https://x/2.jpg"}]}"""
+        val m = LinkMetaParser.parse(json)
+        assertEquals(false, m.needsEntryHydration())
+    }
 }

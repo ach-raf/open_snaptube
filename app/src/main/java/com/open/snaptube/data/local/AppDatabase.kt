@@ -15,11 +15,18 @@ class Converters {
     @TypeConverter
     fun toStringList(value: String): List<String> =
         if (value.isEmpty()) emptyList() else value.split("\n")
+
+    @TypeConverter
+    fun fromIntList(value: List<Int>): String = value.joinToString(",")
+
+    @TypeConverter
+    fun toIntList(value: String): List<Int> =
+        if (value.isEmpty()) emptyList() else value.split(",").mapNotNull { it.trim().toIntOrNull() }
 }
 
 @Database(
     entities = [DownloadItemEntity::class, CookieItemEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @androidx.room.TypeConverters(Converters::class)
@@ -46,9 +53,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4: selectedItems (gallery per-item selection, comma-joined 1-based positions) (2026-11-09). */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE downloads ADD COLUMN selectedItems TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "opensnaptube.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 // NEVER add fallbackToDestructiveMigration(): download history is user data.
                 .build()
     }

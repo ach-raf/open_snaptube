@@ -29,6 +29,7 @@ class DownloadsRepository(private val downloadDao: DownloadDao) {
         thumbnailUrl: String? = null,
         uploader: String? = null,
         durationSec: Long? = null,
+        selectedItems: List<Int> = emptyList(),
     ): Long {
         val id = downloadDao.insert(
             DownloadItemEntity(
@@ -42,6 +43,7 @@ class DownloadsRepository(private val downloadDao: DownloadDao) {
                 thumbnailUrl = thumbnailUrl,
                 uploader = uploader,
                 durationSec = durationSec,
+                selectedItems = selectedItems,
                 createdAt = System.currentTimeMillis(),
             )
         )

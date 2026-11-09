@@ -30,6 +30,8 @@ data class DownloadItemEntity(
     val outputPath: String? = null,
     /** all written files after a successful download (galleries produce many) */
     val outputPaths: List<String> = emptyList(),
+    /** 1-based gallery/playlist positions to download; empty = every entry */
+    val selectedItems: List<Int> = emptyList(),
     val thumbnailUrl: String? = null,
     val uploader: String? = null,
     val durationSec: Long? = null,

@@ -114,6 +114,57 @@ class CommandBuilderTest {
     }
 
     @Test
+    fun `gallery selection passes playlist items`() {
+        val cmd = args(
+            CommandBuilder.buildRequest(
+                item(type = DownloadType.GALLERY).copy(selectedItems = listOf(1, 3, 4, 5)),
+                "/tmp/dl",
+                null,
+            )
+        )
+        val spec = cmd[cmd.indexOf("--playlist-items") + 1]
+        assertEquals("1,3-5", spec)
+        // selection only makes sense with the full playlist allowed
+        assertTrue(cmd.contains("--yes-playlist"))
+    }
+
+    @Test
+    fun `gallery without selection passes no playlist items`() {
+        val cmd = args(CommandBuilder.buildRequest(item(type = DownloadType.GALLERY), "/tmp/dl", null))
+        assertFalse("no selection must not restrict the playlist", cmd.contains("--playlist-items"))
+    }
+
+    @Test
+    fun `playlist items spec compresses ranges and ignores junk`() {
+        assertEquals("1,3-5", CommandBuilder.playlistItemsSpec(listOf(1, 3, 4, 5)))
+        assertEquals("2", CommandBuilder.playlistItemsSpec(listOf(2)))
+        assertEquals("1-4,7,9-10", CommandBuilder.playlistItemsSpec(listOf(3, 1, 2, 4, 10, 9, 7)))
+        assertEquals("2-3", CommandBuilder.playlistItemsSpec(listOf(0, 2, -1, 3)))
+        assertEquals(null, CommandBuilder.playlistItemsSpec(emptyList()))
+        assertEquals(null, CommandBuilder.playlistItemsSpec(listOf(0, -5)))
+    }
+
+    @Test
+    fun `video and audio downloads ignore gallery selection`() {
+        val video = args(
+            CommandBuilder.buildRequest(
+                item(type = DownloadType.VIDEO).copy(selectedItems = listOf(1, 2)),
+                "/tmp/dl",
+                null,
+            )
+        )
+        assertFalse("selection must not leak into video downloads", video.contains("--playlist-items"))
+        val audio = args(
+            CommandBuilder.buildRequest(
+                item(type = DownloadType.AUDIO).copy(selectedItems = listOf(1, 2)),
+                "/tmp/dl",
+                null,
+            )
+        )
+        assertFalse("selection must not leak into audio downloads", audio.contains("--playlist-items"))
+    }
+
+    @Test
     fun `non instagram image download keeps the plain generic path`() {
         val cmd = args(CommandBuilder.buildRequest(item(url = "https://site.com/pic.png", type = DownloadType.IMAGE), "/tmp/dl", null))
         assertFalse(cmd.contains("--ignore-no-formats-error"))
