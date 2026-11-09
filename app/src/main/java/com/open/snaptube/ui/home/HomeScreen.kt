@@ -1,25 +1,33 @@
 package com.open.snaptube.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +67,7 @@ import com.open.snaptube.domain.model.DownloadStatus
 import com.open.snaptube.domain.model.DownloadType
 import com.open.snaptube.download.CommandBuilder
 import com.open.snaptube.download.FriendlyError
+import com.open.snaptube.download.LinkEntry
 import com.open.snaptube.download.LinkMeta
 import com.open.snaptube.ui.components.AppBottomBar
 import com.open.snaptube.ui.components.ArtworkThumb
@@ -75,6 +84,7 @@ import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SectionHead
 import com.open.snaptube.ui.components.SiteGlyph
+import com.open.snaptube.ui.components.TopBar
 import com.open.snaptube.ui.components.UiMessenger
 import com.open.snaptube.ui.components.hostOf
 import com.open.snaptube.ui.components.rememberReducedMotion
@@ -88,15 +98,15 @@ import com.open.snaptube.ui.theme.Tokens
  * real paste field docked above the tab bar. Every control lives in the dock.
  */
 
-private data class WorksWithSite(val key: String, val nameRes: Int, val noteRes: Int)
+private data class WorksWithSite(val key: String, val nameRes: Int)
 
 private val WORKS_WITH = listOf(
-    WorksWithSite("youtube", R.string.accounts_youtube, R.string.site_note_youtube),
-    WorksWithSite("instagram", R.string.accounts_instagram, R.string.site_note_instagram),
-    WorksWithSite("x", R.string.accounts_x, R.string.site_note_x),
-    WorksWithSite("tiktok", R.string.accounts_tiktok, R.string.site_note_tiktok),
-    WorksWithSite("reddit", R.string.accounts_reddit, R.string.site_note_reddit),
-    WorksWithSite("vimeo", R.string.accounts_vimeo, R.string.site_note_vimeo),
+    WorksWithSite("youtube", R.string.accounts_youtube),
+    WorksWithSite("instagram", R.string.accounts_instagram),
+    WorksWithSite("x", R.string.accounts_x),
+    WorksWithSite("tiktok", R.string.accounts_tiktok),
+    WorksWithSite("reddit", R.string.accounts_reddit),
+    WorksWithSite("vimeo", R.string.accounts_vimeo),
 )
 
 @Composable
@@ -133,20 +143,6 @@ fun HomeScreen(
         }
     }
 
-    // a failed preview used to render nothing at all (else -> Unit) — surface it on the
-    // host, once per failure event (same counter pattern: no re-pop after rotation)
-    var previewFailShownFor by rememberSaveable { mutableStateOf(0L) }
-    val failedPreviewKind = (state.preview as? PreviewState.Failed)?.kind
-    if (failedPreviewKind != null) {
-        val previewFailedMessage = kindMessage(failedPreviewKind)
-        LaunchedEffect(state.previewFailEvent) {
-            if (state.previewFailEvent > previewFailShownFor) {
-                previewFailShownFor = state.previewFailEvent
-                messenger.show(previewFailedMessage, long = true)
-            }
-        }
-    }
-
     val live = downloads.firstOrNull { it.status == DownloadStatus.ACTIVE && it.id != hiddenId }
     val rest = downloads.filter {
         (it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR) && it.id != hiddenId
@@ -156,6 +152,18 @@ fun HomeScreen(
         (it.status == DownloadStatus.ACTIVE || it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.ERROR) &&
             it.id != hiddenId
     }
+
+    // Two-mode content: while a link is in the field the screen IS the preview (metadata card,
+    // gallery tiles, fetch feedback); idle it shows the live queue. The dock keeps the field
+    // and the Download button pinned — both modes fit without scrolling.
+    val composing = state.url.isNotBlank()
+
+    // gallery picker: a full-screen page rendered in place (user-ruled: no bottom sheets), so
+    // the selection state stays local to this screen; system back closes it
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = pickerOpen) { pickerOpen = false }
+    LaunchedEffect(state.url) { if (state.url.isBlank()) pickerOpen = false }
+    val pickerMeta = (state.preview as? PreviewState.Ready)?.meta?.takeIf { it.isGallery }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -183,7 +191,22 @@ fun HomeScreen(
                     }
                 }
 
-                if (!isEmpty) {
+                if (composing) {
+                    when (val preview = state.preview) {
+                        is PreviewState.Ready -> PreviewCard(
+                            meta = preview.meta,
+                            selected = state.selectedEntries,
+                            onToggleEntry = viewModel::toggleEntry,
+                            onOpenPicker = { pickerOpen = true },
+                        )
+                        PreviewState.Loading -> PreviewSkeletonCard()
+                        is PreviewState.Failed -> PreviewFailedCard(
+                            kind = preview.kind,
+                            onRetry = viewModel::retryPreview,
+                        )
+                        PreviewState.Idle -> Unit
+                    }
+                } else if (!isEmpty) {
                     live?.let { item ->
                         SectionHead(
                             stringResource(R.string.section_now_downloading),
@@ -195,7 +218,8 @@ fun HomeScreen(
                     if (rest.isNotEmpty()) {
                         SectionHead(stringResource(R.string.section_up_next), count = rest.size)
                         Panel {
-                            rest.forEachIndexed { i, row ->
+                            // the strip shows at most 3 rows; the rest lives under Downloads
+                            rest.take(3).forEachIndexed { i, row ->
                                 if (i > 0) PanelSep(inset = 92.dp)
                                 // key per row id: no positional SwipeToDismissBoxState/state bleed
                                 // between neighbors when a row leaves the strip
@@ -210,19 +234,15 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        PanelFoot(stringResource(R.string.home_queue_footer))
+                        PanelFoot(
+                            if (rest.size > 3) stringResource(R.string.queue_more, rest.size - 3)
+                            else stringResource(R.string.home_queue_footer)
+                        )
                     }
-                }
-
-                if (live == null) {
-                    if (isEmpty) EmptyHero()
+                } else {
+                    EmptyHero()
                     SectionHead(stringResource(R.string.works_with))
-                    Panel {
-                        WORKS_WITH.forEachIndexed { i, site ->
-                            if (i > 0) PanelSep(inset = 58.dp)
-                            SiteRow(site = site, signed = site.key in signed)
-                        }
-                    }
+                    WorksWithChipsRow(signed)
                     PanelFoot(stringResource(R.string.works_with_footer))
                 }
 
@@ -255,6 +275,23 @@ fun HomeScreen(
                 onDownloads = onOpenDownloads,
             )
         }
+
+        // full-screen gallery item picker, rendered over everything (incl. tab bar)
+        val pickerMetaNonNull = pickerMeta
+        if (pickerOpen && pickerMetaNonNull != null) {
+            GalleryPickerOverlay(
+                meta = pickerMetaNonNull,
+                selected = state.selectedEntries,
+                onToggle = viewModel::toggleEntry,
+                onAll = viewModel::selectAllEntries,
+                onNone = viewModel::selectNoEntries,
+                onClose = { pickerOpen = false },
+                onDownload = {
+                    viewModel.queueDownload()
+                    pickerOpen = false
+                },
+            )
+        }
     }
 
     failAlert?.let { row ->
@@ -285,7 +322,7 @@ private fun kindMessage(kind: FriendlyError.Kind?): String = when (kind) {
 
 /* ===================== live hero card ===================== */
 
-/** Full-bleed 250dp card with a frosted info panel + circular stop button (App Store Today). */
+/** Full-bleed 220dp card with a frosted info panel + circular stop button (App Store Today). */
 @Composable
 private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
     val t = Tokens.t
@@ -294,7 +331,7 @@ private fun LiveCard(item: DownloadItemEntity, onCancel: () -> Unit) {
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .height(250.dp)
+            .height(220.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(t.fill),
     ) {
@@ -497,60 +534,63 @@ private fun EmptyHero() {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 40.dp, end = 40.dp, top = 34.dp, bottom = 4.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 14.dp, bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .size(48.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(t.accentSoft),
             contentAlignment = Alignment.Center,
         ) {
-            OIcon(R.drawable.ic_os_link, 34.dp, tint = t.accent)
+            OIcon(R.drawable.ic_os_link, 24.dp, tint = t.accent)
         }
         Text(
             stringResource(R.string.hero_paste_title),
-            style = AppType.sectionHead.copy(fontSize = 22.sp, letterSpacing = (-0.66).sp),
+            style = AppType.sectionHead.copy(fontSize = 19.sp, letterSpacing = (-0.57).sp),
             color = t.text,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 10.dp),
         )
         Text(
             stringResource(R.string.hero_paste_body),
-            style = AppType.medium15.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 21.sp),
+            style = AppType.body13.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 18.sp),
             color = t.text2,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
 
+/** One horizontally scrollable chip row instead of the old six-row site panel — the idle
+ *  screen now fits without scrolling. Signed sites get a green status dot. */
 @Composable
-private fun SiteRow(site: WorksWithSite, signed: Boolean) {
+private fun WorksWithChipsRow(signed: Set<String>) {
     val t = Tokens.t
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(t.fill),
-            contentAlignment = Alignment.Center,
-        ) {
-            SiteGlyph(site.key, 19.dp, tint = t.text)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(site.nameRes), style = AppType.semibold16.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = t.text, maxLines = 1)
-            Text(stringResource(site.noteRes), style = AppType.body13, color = t.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (signed) {
-            Text(stringResource(R.string.accounts_signed_in), style = AppType.semibold13, color = t.success)
+        WORKS_WITH.forEach { site ->
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(t.fill)
+                    .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                SiteGlyph(site.key, 16.dp, tint = t.text)
+                Text(stringResource(site.nameRes), style = AppType.semibold13, color = t.text, maxLines = 1)
+                if (site.key in signed) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(t.success))
+                }
+            }
         }
     }
 }
@@ -595,28 +635,21 @@ private fun FieldDock(
             AnimatedVisibility(visible = has, enter = fadeIn(), exit = fadeOut()) {
                 Column {
                     Panel(groupMargin = 0.dp) {
-                        // link preview once metadata is in (mockup: thumb + title + channel)
-                        when (val preview = state.preview) {
-                            is PreviewState.Ready -> PreviewRow(preview.meta)
-                            PreviewState.Loading -> PreviewSkeletonRow()
-                            else -> Unit
-                        }
-                        if (state.preview is PreviewState.Ready || state.preview is PreviewState.Loading) {
-                            PanelSep(inset = 0.dp)
-                        }
                         FormatRow(state = state, callbacks = callbacks)
                     }
+                    // selection-aware label: "Download 5 of 12" for a subset gallery pick
+                    val buttonState = downloadButtonState(state)
                     Box(
                         modifier = Modifier
                             .padding(top = 10.dp)
                             .fillMaxWidth()
                             .height(50.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(t.important)
-                            .clickable(onClick = onDownload),
+                            .background(if (buttonState.enabled) t.important else t.important.copy(alpha = 0.4f))
+                            .clickable(enabled = buttonState.enabled, onClick = onDownload),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.download), style = AppType.navTitle, color = t.onImportant)
+                        Text(buttonState.label, style = AppType.navTitle, color = t.onImportant)
                     }
                 }
             }
@@ -801,46 +834,268 @@ private fun formatLabel(state: HomeUiState): String {
     }
 }
 
+/* ===================== link preview (composing mode) ===================== */
+
+private data class DownloadButtonState(val label: String, val enabled: Boolean)
+
+/** "Download" normally; "Download 5 of 12" for a gallery subset; disabled at zero selected. */
 @Composable
-private fun PreviewRow(meta: LinkMeta) {
+private fun downloadButtonState(state: HomeUiState): DownloadButtonState {
+    val meta = (state.preview as? PreviewState.Ready)?.meta
+    if (state.type == DownloadType.GALLERY && meta != null && meta.isGallery) {
+        val sel = state.selectedEntries
+        return when {
+            sel.isEmpty() -> DownloadButtonState(stringResource(R.string.select_at_least_one), enabled = false)
+            sel.size < meta.entryCount ->
+                DownloadButtonState(stringResource(R.string.download_n_of_m, sel.size, meta.entryCount), enabled = true)
+            else -> DownloadButtonState(stringResource(R.string.download), enabled = true)
+        }
+    }
+    return DownloadButtonState(stringResource(R.string.download), enabled = true)
+}
+
+/** Rich metadata card: hero artwork, title, uploader · duration · size — plus the gallery
+ *  tile strip with per-item selection when the link is a gallery. */
+@Composable
+private fun PreviewCard(
+    meta: LinkMeta,
+    selected: Set<Int>,
+    onToggleEntry: (Int) -> Unit,
+    onOpenPicker: () -> Unit,
+) {
     val t = Tokens.t
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ArtworkThumb(
-            meta.thumbnail,
-            if (meta.isGallery) DownloadType.GALLERY else DownloadType.VIDEO,
-            98.dp, 58.dp, 8.dp,
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(
-                meta.title,
-                style = AppType.semibold15,
-                color = t.text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                listOfNotNull(
-                    meta.uploader,
-                    meta.durationSec?.takeIf { it > 0 }?.let { formatDuration(it) },
-                ).joinToString(" · "),
-                style = AppType.body13,
-                color = t.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
+    Panel(modifier = Modifier.padding(horizontal = 16.dp), groupMargin = 0.dp) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp)
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(t.fill),
+            ) {
+                if (!meta.thumbnail.isNullOrBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(meta.thumbnail)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        OIcon(R.drawable.ic_os_photo, 36.dp, tint = t.text3)
+                    }
+                }
+
+                // site chip, top-left, frosted dark (same treatment as the live hero)
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(t.scrim)
+                        .padding(start = 8.dp, end = 11.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SiteGlyph(siteKeyOfMeta(meta), 14.dp)
+                    Text(meta.site ?: hostOfFallback(meta), style = AppType.semibold12, color = Color.White, maxLines = 1)
+                }
+
+                // gallery size badge, top-right
+                if (meta.isGallery) {
+                    Text(
+                        stringResource(R.string.items_count, meta.entryCount),
+                        style = AppType.semibold12,
+                        color = Color.White,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(t.scrim)
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+
+                // duration badge, bottom-right
+                meta.durationSec?.takeIf { it > 0 }?.let { dur ->
+                    Text(
+                        formatDuration(dur),
+                        style = AppType.semibold12,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(t.scrim)
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+                Text(
+                    meta.title,
+                    style = AppType.semibold16,
+                    color = t.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(
+                        meta.uploader,
+                        meta.durationSec?.takeIf { it > 0 }?.let { formatDuration(it) },
+                        meta.approxBytes?.takeIf { it > 0 }?.let { "≈ " + approxSizeLabel(it) },
+                    ).joinToString(" · "),
+                    style = AppType.body13,
+                    color = t.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
+
+            if (meta.isGallery) GalleryEntryStrip(meta, selected, onToggleEntry, onOpenPicker)
         }
     }
 }
 
-/** Explicit fetch feedback: pulsing artwork slot + "Fetching link…" + activity spinner. */
+private fun siteKeyOfMeta(meta: LinkMeta): String = meta.site?.lowercase()?.let { siteKeyGuess(it) } ?: "generic"
+
+private fun siteKeyGuess(site: String): String = when {
+    site.contains("instagram") -> "instagram"
+    site.contains("youtube") -> "youtube"
+    site.contains("tiktok") -> "tiktok"
+    site.contains("reddit") -> "reddit"
+    site.contains("vimeo") -> "vimeo"
+    site.contains("twitter") || site == "x" -> "x"
+    else -> site
+}
+
+private fun hostOfFallback(meta: LinkMeta): String = meta.site ?: ""
+
+/** "yt-dlp style" size readout for the preview meta line: 4.51MiB. */
+private fun approxSizeLabel(bytes: Long): String {
+    val kib = bytes / 1024.0
+    val mib = kib / 1024.0
+    val gib = mib / 1024.0
+    return when {
+        gib >= 1 -> "%.2fGiB".format(java.util.Locale.US, gib)
+        mib >= 1 -> "%.2fMiB".format(java.util.Locale.US, mib)
+        kib >= 1 -> "%.0fKiB".format(java.util.Locale.US, kib)
+        else -> "${bytes}B"
+    }
+}
+
+/** First row of gallery tiles (3 thumbs + a Choose tile); the full picker is one tap away. */
 @Composable
-private fun PreviewSkeletonRow() {
+private fun GalleryEntryStrip(
+    meta: LinkMeta,
+    selected: Set<Int>,
+    onToggleEntry: (Int) -> Unit,
+    onOpenPicker: () -> Unit,
+) {
+    val t = Tokens.t
+    PanelSep(inset = 0.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        meta.entries.take(3).forEach { entry ->
+            key(entry.index) {
+                EntryTile(
+                    entry = entry,
+                    selected = entry.index in selected,
+                    onToggle = { onToggleEntry(entry.index) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(t.accentSoft)
+                .clickable(onClick = onOpenPicker),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                OIcon(R.drawable.ic_os_check, 18.dp, tint = t.accent)
+                Text(stringResource(R.string.choose_items), style = AppType.semibold13, color = t.accentText, maxLines = 1)
+                Text(stringResource(R.string.items_count, meta.entries.size), style = AppType.footnote12, color = t.text2, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** One selectable gallery tile: thumbnail, position badge, check mark; deselected = dimmed. */
+@Composable
+private fun EntryTile(entry: LinkEntry, selected: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val t = Tokens.t
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(t.fill)
+            .clickable(onClick = onToggle),
+    ) {
+        if (!entry.thumbnail.isNullOrBlank()) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(entry.thumbnail)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            // placeholder until hydration fills the tile (Instagram carousels hydrate in place)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                OIcon(R.drawable.ic_os_photo, 20.dp, tint = t.text3)
+            }
+        }
+        if (!selected) {
+            Box(Modifier.fillMaxSize().background(t.scrim.copy(alpha = 0.5f)))
+        }
+        Text(
+            entry.index.toString(),
+            style = AppType.semibold12,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(t.scrim)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(6.dp)
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(if (selected) t.accent else t.scrim),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) OIcon(R.drawable.ic_os_check, 12.dp, tint = Color.White)
+        }
+    }
+}
+
+/** Fetch feedback: 16:9 pulsing slot + spinner, same copy as the old dock row. */
+@Composable
+private fun PreviewSkeletonCard() {
     val t = Tokens.t
     val reducedMotion = rememberReducedMotion()
     val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "preview-fetch")
@@ -853,39 +1108,157 @@ private fun PreviewSkeletonRow() {
         ),
         label = "preview-fetch-alpha",
     )
-    Row(
+    Panel(modifier = Modifier.padding(horizontal = 16.dp), groupMargin = 0.dp) {
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp)
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(t.fill),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                    color = t.accent,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.preview_fetching),
+                        style = AppType.semibold15,
+                        color = t.text2,
+                        modifier = Modifier.alpha(if (reducedMotion) 0.6f else alpha),
+                    )
+                    Text(
+                        stringResource(R.string.preview_fetching_hint),
+                        style = AppType.body13,
+                        color = t.text3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A failed fetch is a real card now (it used to render nothing): reason + retry, and the
+ *  hint that downloading still works without the preview. */
+@Composable
+private fun PreviewFailedCard(kind: FriendlyError.Kind, onRetry: () -> Unit) {
+    val t = Tokens.t
+    Panel(modifier = Modifier.padding(horizontal = 16.dp), groupMargin = 0.dp) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(t.fill),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OIcon(R.drawable.ic_os_xmark, 17.dp, tint = t.danger)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(kindMessage(kind), style = AppType.semibold15, color = t.text)
+                    Text(
+                        stringResource(R.string.preview_failed_try_anyway),
+                        style = AppType.body13,
+                        color = t.text2,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Row(Modifier.padding(top = 12.dp)) {
+                Pill(stringResource(R.string.retry_fetch), onClick = onRetry, important = true)
+            }
+        }
+    }
+}
+
+/* ===================== gallery picker (full-screen page) ===================== */
+
+/** Full-screen item picker (user-ruled: pages, never bottom sheets). Rendered over the whole
+ *  Home chrome; system back and the TopBar back both close it. */
+@Composable
+private fun GalleryPickerOverlay(
+    meta: LinkMeta,
+    selected: Set<Int>,
+    onToggle: (Int) -> Unit,
+    onAll: () -> Unit,
+    onNone: () -> Unit,
+    onClose: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    val t = Tokens.t
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxSize()
+            .background(t.bg)
+            .navigationBarsPadding(),
     ) {
-        Box(
-            Modifier
-                .size(98.dp, 58.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(t.fill),
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TopBar(title = stringResource(R.string.picker_title), onBack = onClose)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                stringResource(R.string.preview_fetching),
-                style = AppType.semibold15,
+                stringResource(R.string.picker_selected_count, selected.size, meta.entryCount),
+                style = AppType.medium15,
                 color = t.text2,
-                modifier = Modifier.alpha(if (reducedMotion) 0.6f else alpha),
-            )
-            Text(
-                stringResource(R.string.preview_fetching_hint),
-                style = AppType.body13,
-                color = t.text3,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            Pill(stringResource(R.string.picker_all), onClick = onAll)
+            Spacer(Modifier.width(8.dp))
+            Pill(stringResource(R.string.picker_none), onClick = onNone)
         }
-        androidx.compose.material3.CircularProgressIndicator(
-            modifier = Modifier.size(18.dp),
-            strokeWidth = 2.dp,
-            color = t.accent,
-        )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(meta.entries, key = { it.index }) { entry ->
+                EntryTile(
+                    entry = entry,
+                    selected = entry.index in selected,
+                    onToggle = { onToggle(entry.index) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        val enabled = selected.isNotEmpty()
+        val label = if (enabled && selected.size < meta.entryCount) {
+            stringResource(R.string.download_n_of_m, selected.size, meta.entryCount)
+        } else {
+            stringResource(R.string.download)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .height(50.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (enabled) t.important else t.important.copy(alpha = 0.4f))
+                .clickable(enabled = enabled, onClick = onDownload),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = AppType.navTitle, color = t.onImportant)
+        }
     }
 }
 
