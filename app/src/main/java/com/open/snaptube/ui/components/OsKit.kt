@@ -144,6 +144,13 @@ fun hostOf(url: String): String {
     return host.ifBlank { url.take(24) }
 }
 
+/** "m:ss" duration label shared by Home preview and Downloads rows. */
+fun formatDuration(seconds: Long): String {
+    val m = seconds / 60
+    val s = seconds % 60
+    return "%d:%02d".format(java.util.Locale.US, m, s)
+}
+
 /* ===================== grouped-content chrome ===================== */
 
 /** Grouped content card: one raised depth step (tone + tight shadow), radius from shapes, 16dp margins. */
@@ -602,7 +609,8 @@ fun AppSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
     }
 }
 
-/** Confirm dialog: step-2 surface, hairline-split button row, destructive in the danger ink. */
+/** Confirm dialog: step-2 surface, hairline-split button row, destructive in the danger ink.
+ *  [details] renders an optional tap-to-copy technical block under the message (error reports). */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -612,6 +620,8 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = false,
     dismissLabel: String? = null,
+    details: String? = null,
+    onCopyDetails: (() -> Unit)? = null,
 ) {
     val t = Tokens.t
     Dialog(
@@ -630,6 +640,31 @@ fun ConfirmDialog(
                     Text(title, style = AppType.alertTitle, color = t.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(4.dp))
                     Text(message, style = AppType.alertMessage, color = t.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    if (details != null) {
+                        Column(
+                            Modifier
+                                .padding(top = 10.dp)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(t.fill)
+                                .clickable { onCopyDetails?.invoke() }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                details,
+                                style = AppType.footnote12,
+                                color = t.text2,
+                                maxLines = 6,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                stringResource(R.string.tap_to_copy),
+                                style = AppType.footnote12,
+                                color = t.accentText,
+                                modifier = Modifier.padding(top = 3.dp),
+                            )
+                        }
+                    }
                 }
                 Row(Modifier.fillMaxWidth().height(0.5.dp).background(t.hairline)) {}
                 Row(Modifier.fillMaxWidth().height(44.dp)) {

@@ -94,8 +94,6 @@
     <string name="action_show_in_files">Show in Files</string>
     <string name="action_remove">Remove</string>
     <string name="action_delete_file_too">Delete file too</string>
-    <string name="delete_file_confirm_title">Delete the file too?</string>
-    <string name="delete_file_confirm_body">The downloaded file will be removed from your device.</string>
     <string name="confirm">Delete</string>
     <string name="update_and_retry">Update &amp; retry</string>
     <string name="clear_finished_confirm_title">Clear finished downloads?</string>
@@ -162,6 +160,31 @@
     <string name="stat_speed">Speed</string>
     <string name="stat_time_left">Time left</string>
     <string name="stat_size">Size</string>
+    <!-- ===== UX overhaul: rich preview + gallery picker (2026-11-09) ===== -->
+    <string name="retry_fetch">Retry fetch</string>
+    <string name="choose_items">Choose</string>
+    <string name="picker_title">Select items</string>
+    <string name="picker_selected_count">%1$d of %2$d selected</string>
+    <string name="picker_all">All</string>
+    <string name="picker_none">None</string>
+    <string name="items_count">%1$d items</string>
+    <string name="download_n_of_m">Download %1$d of %2$d</string>
+    <string name="select_at_least_one">Select at least one item</string>
+    <string name="queue_more">and %1$d more in Downloads</string>
+    <!-- ===== UX overhaul: downloads page (2026-11-09) ===== -->
+    <string name="row_n_files">%1$d files</string>
+    <string name="row_open_files">Browse %1$d files</string>
+    <string name="menu_open">Open</string>
+    <string name="menu_delete_file">Delete file &amp; remove</string>
+    <string name="menu_remove_list">Remove from list</string>
+    <string name="delete_file_confirm_title">Delete this file?</string>
+    <string name="delete_file_confirm_body">The downloaded file is removed from your device and the list entry goes with it. This can’t be undone.</string>
+    <string name="delete_short">Delete</string>
+    <string name="tap_to_copy">Tap to copy</string>
+    <string name="copied_toast">Copied</string>
+    <string name="gallery_files_title">Files</string>
+    <string name="gallery_files_empty">No files found for this download.</string>
+    <string name="gallery_files_hint">Tap to open · hold to share</string>
     <string name="failed_title">Download failed</string>
     <string name="clear_short">Clear</string>
     <string name="search">Search</string>

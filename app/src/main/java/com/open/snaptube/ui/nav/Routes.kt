@@ -21,3 +21,7 @@ data object SettingsRoute
 /** Pushed sign-in page; preselects [site] ("instagram" | "youtube" | any host) when given. */
 @Serializable
 data class LoginRoute(val site: String? = null)
+
+/** Pushed grid view of every published file of one gallery download. */
+@Serializable
+data class GalleryFilesRoute(val downloadId: Long)

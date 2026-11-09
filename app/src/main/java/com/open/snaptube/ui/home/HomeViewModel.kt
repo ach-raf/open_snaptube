@@ -56,6 +56,11 @@ data class HomeUiState(
     val preview: PreviewState = PreviewState.Idle,
     /** heights the current URL offers (from the preview); empty = show the default ladder */
     val availableHeights: List<Int> = emptyList(),
+    /**
+     * Selected 1-based gallery positions for the current preview (all selected when the
+     * preview resolves). Reset together with the type on every URL change.
+     */
+    val selectedEntries: Set<Int> = emptySet(),
 )
 
 class HomeViewModel(private val app: android.app.Application) : ViewModel() {
@@ -186,21 +191,32 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
 
     fun setUrl(value: String) {
         // type is per-URL: reset to the default so a previously detected IMAGE/GALLERY never
-        // leaks into a different URL pasted afterwards; the preview re-resolves it
-        _state.update { it.copy(url = value, type = DownloadType.VIDEO) }
+        // leaks into a different URL pasted afterwards; the preview re-resolves it.
+        // The gallery selection follows the same per-URL rule.
+        _state.update { it.copy(url = value, type = DownloadType.VIDEO, selectedEntries = emptySet()) }
         if (value.isBlank()) _state.update { it.copy(availableHeights = emptyList()) }
         schedulePreview(value)
     }
 
     private var previewJob: Job? = null
+    private var hydrationJob: Job? = null
+
+    /** Re-runs the metadata fetch for the URL already in the field (preview failure card). */
+    fun retryPreview() {
+        val url = _state.value.url.trim()
+        if (url.isBlank()) return
+        Log.i(TAG, "preview retry requested")
+        schedulePreview(url)
+    }
 
     /** Debounced yt-dlp metadata fetch; a failed preview never blocks downloading. */
     private fun schedulePreview(url: String) {
         previewJob?.cancel()
+        hydrationJob?.cancel()
         if (!url.startsWith("http", ignoreCase = true) ||
             CommandBuilder.detectType(url) == DownloadType.IMAGE
         ) {
-            _state.update { it.copy(preview = PreviewState.Idle, availableHeights = emptyList()) }
+            _state.update { it.copy(preview = PreviewState.Idle, availableHeights = emptyList(), selectedEntries = emptySet()) }
             return
         }
         previewJob = viewModelScope.launch(Dispatchers.IO) {
@@ -209,14 +225,17 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
             try {
                 val cookie = appContainer.cookiesRepository.getCookieFilePathOrNull()
                 val meta = RuntimeManager.runKillable { pid -> MetadataFetcher.fetch(url, cookie, pid) }
-                Log.i(TAG, "preview ready: ${meta.title} heights=${meta.availableHeights} gallery=${meta.isGallery}")
+                Log.i(TAG, "preview ready: ${meta.title} heights=${meta.availableHeights} gallery=${meta.isGallery} entries=${meta.entries.size}")
                 _state.update {
                     it.copy(
                         preview = PreviewState.Ready(meta),
                         type = CommandBuilder.resolveAutoType(url, it.type, meta.isGallery, meta.availableHeights.isNotEmpty()),
                         availableHeights = meta.availableHeights,
+                        // every gallery item starts selected; the user deselects what they don't want
+                        selectedEntries = if (meta.isGallery) meta.entries.map { e -> e.index }.toSet() else emptySet(),
                     )
                 }
+                scheduleEntryHydration(url)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -227,11 +246,50 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
                         preview = PreviewState.Failed(f.kind, f.technical),
                         previewFailEvent = it.previewFailEvent + 1,
                         availableHeights = emptyList(),
+                        selectedEntries = emptySet(),
                     )
                 }
             }
         }
     }
+
+    /**
+     * Instagram carousels return null image entries under --flat-playlist, so the preview tiles
+     * start thumbnail-less. A second full-dump fetch resolves each entry and fills the tiles in
+     * place. Best-effort: on failure the tiles stay placeholders (the download itself is
+     * unaffected). Killed together with the preview when the URL changes.
+     */
+    private fun scheduleEntryHydration(url: String) {
+        hydrationJob?.cancel()
+        hydrationJob = viewModelScope.launch(Dispatchers.IO) {
+            val cookie = appContainer.cookiesRepository.getCookieFilePathOrNull()
+            val hydrated = RuntimeManager.runKillable { pid -> MetadataFetcher.fetchEntries(url, cookie, pid) }
+                ?: return@launch
+            Log.i(TAG, "entry hydration ready: ${hydrated.size} tiles")
+            _state.update { s ->
+                val ready = s.preview as? PreviewState.Ready ?: return@update s
+                if (s.url != url) return@update s   // a newer URL took over the field
+                val merged = ready.meta.entries.map { tile ->
+                    hydrated.firstOrNull { it.index == tile.index }
+                        ?.let { h -> tile.copy(title = h.title ?: tile.title, thumbnail = h.thumbnail ?: tile.thumbnail) }
+                        ?: tile
+                }
+                s.copy(preview = PreviewState.Ready(ready.meta.copy(entries = merged)))
+            }
+        }
+    }
+
+    /** Toggles one gallery tile in the selection grid. */
+    fun toggleEntry(index: Int) = _state.update {
+        it.copy(selectedEntries = if (index in it.selectedEntries) it.selectedEntries - index else it.selectedEntries + index)
+    }
+
+    fun selectAllEntries() {
+        val meta = (_state.value.preview as? PreviewState.Ready)?.meta ?: return
+        _state.update { it.copy(selectedEntries = meta.entries.map { e -> e.index }.toSet()) }
+    }
+
+    fun selectNoEntries() = _state.update { it.copy(selectedEntries = emptySet()) }
 
     fun setType(value: DownloadType) = _state.update { it.copy(type = value) }
     fun setQuality(value: String) = _state.update { it.copy(quality = value) }
@@ -265,16 +323,29 @@ class HomeViewModel(private val app: android.app.Application) : ViewModel() {
                 thumbnailUrl = previewMeta?.thumbnail,
                 uploader = previewMeta?.uploader,
                 durationSec = previewMeta?.durationSec,
+                selectedItems = selectedItemsFor(type, previewMeta, s.selectedEntries),
             )
             DownloadScheduler.enqueue(appContainer.appContext, id)
             previewJob?.cancel()
-            _state.update { it.copy(queuedEvent = it.queuedEvent + 1, url = "", preview = PreviewState.Idle) }
-            Log.i(TAG, "queued download $id [$type] $url")
+            hydrationJob?.cancel()
+            _state.update { it.copy(queuedEvent = it.queuedEvent + 1, url = "", preview = PreviewState.Idle, selectedEntries = emptySet()) }
+            Log.i(TAG, "queued download $id [$type] items=${s.selectedEntries.size} $url")
         }
     }
 
     private fun urlIsImage(url: String): Boolean =
         CommandBuilder.detectType(url) == DownloadType.IMAGE
+
+    /**
+     * Gallery selection -> persisted list. A selection that covers every entry (or a
+     * non-gallery download) persists as empty = "download everything", so retried rows
+     * and uncapped playlists behave exactly like a plain full download.
+     */
+    private fun selectedItemsFor(type: DownloadType, meta: LinkMeta?, selected: Set<Int>): List<Int> {
+        if (type != DownloadType.GALLERY || meta == null || selected.isEmpty()) return emptyList()
+        val total = meta.entryCount
+        return selected.sorted().takeIf { it.size < total } ?: emptyList()
+    }
 
     companion object {
         private const val TAG = "HomeViewModel"

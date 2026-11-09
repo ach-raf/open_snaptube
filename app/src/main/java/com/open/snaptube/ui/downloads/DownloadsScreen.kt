@@ -35,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,7 @@ import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
 import com.open.snaptube.ui.components.SectionHead
 import com.open.snaptube.ui.components.UiMessenger
+import com.open.snaptube.ui.components.formatDuration
 import com.open.snaptube.ui.components.hostOf
 import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
@@ -82,6 +86,7 @@ fun DownloadsScreen(
     messenger: UiMessenger,
     onOpenHome: () -> Unit = {},
     onOpenLogin: (String?) -> Unit = {},
+    onOpenGalleryFiles: (Long) -> Unit = {},
     viewModel: DownloadsViewModel = viewModel(factory = DownloadsViewModel.Factory),
 ) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
@@ -91,6 +96,10 @@ fun DownloadsScreen(
     val pendingRemove by messenger.pendingRemove.collectAsStateWithLifecycle()
     var confirmClearFinished by remember { mutableStateOf(false) }
     var failAlert by remember { mutableStateOf<DownloadItemEntity?>(null) }
+    // long-press "Delete file & remove": destructive AND unrecoverable (file is gone) — confirm-gated
+    var confirmDeleteFile by remember { mutableStateOf<DownloadItemEntity?>(null) }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     // this screen's bottom chrome (bar) is shorter than Home's dock+bar
     LaunchedEffect(Unit) { messenger.bottomOffset = 120.dp }
@@ -242,6 +251,9 @@ fun DownloadsScreen(
                                             onDetails = {},
                                             onOpen = { viewModel.openFile(item) },
                                             onShare = { viewModel.shareFile(item) },
+                                            onOpenFiles = { onOpenGalleryFiles(item.id) },
+                                            onDeleteFile = { confirmDeleteFile = item },
+                                            onRemoveFromList = { messenger.removeWithUndo(item.id) },
                                         )
                                     }
                                 }
@@ -276,6 +288,20 @@ fun DownloadsScreen(
         )
     }
 
+    confirmDeleteFile?.let { row ->
+        ConfirmDialog(
+            title = stringResource(R.string.delete_file_confirm_title),
+            message = stringResource(R.string.delete_file_confirm_body),
+            confirmLabel = stringResource(R.string.delete_short),
+            destructive = true,
+            onConfirm = {
+                viewModel.deleteWithFile(row)
+                confirmDeleteFile = null
+            },
+            onDismiss = { confirmDeleteFile = null },
+        )
+    }
+
     failAlert?.let { row ->
         val (kind, technical) = remember(row.error) { FriendlyError.parseStored(row.error) }
         ConfirmDialog(
@@ -287,6 +313,13 @@ fun DownloadsScreen(
                 failAlert = null
             },
             onDismiss = { failAlert = null },
+            // the technical stderr snippet used to be parsed and thrown away — keep it
+            // one tap away (tap the block to copy it into a bug report)
+            details = technical.takeIf { it.isNotBlank() },
+            onCopyDetails = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(technical ?: ""))
+                messenger.show(context.getString(R.string.copied_toast))
+            },
         )
     }
 }
@@ -386,12 +419,17 @@ private fun DownloadRow(
     onDetails: () -> Unit,
     onOpen: () -> Unit = {},
     onShare: () -> Unit = {},
+    onOpenFiles: () -> Unit = {},
+    onDeleteFile: () -> Unit = {},
+    onRemoveFromList: () -> Unit = {},
 ) {
     val t = Tokens.t
     val (kind, _) = FriendlyError.parseStored(item.error)
     val failed = item.status == DownloadStatus.ERROR
     val login = failed && kind == FriendlyError.Kind.LOGIN_REQUIRED
     val done = item.status == DownloadStatus.DONE
+    // a gallery is interesting only once its files actually exist
+    val fileCount = if (done) item.outputPaths.size else 0
     val body = @Composable {
         Row(
             modifier = Modifier
@@ -400,7 +438,23 @@ private fun DownloadRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ArtworkThumb(item.thumbnailUrl, item.type, 80.dp, 46.dp, 8.dp)
+            Box {
+                ArtworkThumb(item.thumbnailUrl, item.type, 80.dp, 46.dp, 8.dp)
+                // gallery file-count badge over the artwork — the count is otherwise invisible
+                if (fileCount > 1) {
+                    Text(
+                        fileCount.toString(),
+                        style = AppType.semibold12,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(3.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(t.scrim)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     item.title,
@@ -419,18 +473,48 @@ private fun DownloadRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp),
                         )
-                        Text(
-                            stringResource(R.string.row_tap_to_open),
-                            style = AppType.body13,
-                            color = t.accentText,
-                            modifier = Modifier.padding(top = 1.dp),
-                        )
+                        // metadata the row already had but never showed: who, how long, how big
+                        val metaLine = listOfNotNull(
+                            item.uploader,
+                            item.durationSec?.takeIf { it > 0 }?.let { formatDuration(it) },
+                            item.sizeLabel,
+                            if (fileCount > 1) stringResource(R.string.row_n_files, fileCount) else null,
+                        ).joinToString(" · ")
+                        if (metaLine.isNotBlank()) {
+                            Text(
+                                metaLine,
+                                style = AppType.footnote12,
+                                color = t.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 1.dp),
+                            )
+                        }
+                        Row(
+                            Modifier.padding(top = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.row_tap_to_open),
+                                style = AppType.body13,
+                                color = t.accentText,
+                            )
+                            // multi-file gallery: a real grid view beats guessing which file is which
+                            if (fileCount > 1) {
+                                Pill(
+                                    stringResource(R.string.row_open_files, fileCount),
+                                    onClick = onOpenFiles,
+                                )
+                            }
+                        }
                     }
                     DownloadStatus.ACTIVE -> {
                         ProgressBar(item.progress, modifier = Modifier.padding(top = 6.dp))
                         val caption = buildString {
                             if (item.progress in 0..100) append(item.progress).append("%")
                             item.speedEta?.let { if (isNotEmpty()) append(" · "); append(it) }
+                            item.sizeLabel?.let { if (isNotEmpty()) append(" · "); append(it) }
                         }
                         if (caption.isNotEmpty()) {
                             Text(
@@ -447,12 +531,18 @@ private fun DownloadRow(
                         color = t.text2,
                         modifier = Modifier.padding(top = 2.dp),
                     )
-                    DownloadStatus.CANCELLED -> Text(
-                        stringResource(R.string.status_cancelled),
-                        style = AppType.body13,
-                        color = t.text2,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                    DownloadStatus.CANCELLED -> {
+                        Text(
+                            stringResource(R.string.status_cancelled),
+                            style = AppType.body13,
+                            color = t.text2,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        // cancelled used to be a dead end (swipe-remove only) — retry like errors
+                        Row(Modifier.padding(top = 8.dp)) {
+                            Pill(stringResource(R.string.retry), solid = true, important = true, onClick = onRetry)
+                        }
+                    }
                     DownloadStatus.ERROR -> {
                         Text(
                             if (login) stringResource(R.string.needs_signin) else kindMessage(kind),
@@ -488,11 +578,35 @@ private fun DownloadRow(
         }
     }
     if (done) {
-        // tap opens the file; long-press shares it (kept from the working-app plan)
-        Box(
-            Modifier.combinedClickable(onClick = onOpen, onLongClick = onShare),
-        ) {
-            body()
+        // tap opens the file; long-press opens the action menu (open/share/delete file/remove)
+        var menuOpen by remember { mutableStateOf(false) }
+        Box {
+            Box(
+                Modifier.combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true }),
+            ) {
+                body()
+            }
+            androidx.compose.material3.DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_open), style = AppType.medium15, color = t.text) },
+                    onClick = { menuOpen = false; onOpen() },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_share), style = AppType.medium15, color = t.text) },
+                    onClick = { menuOpen = false; onShare() },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_delete_file), style = AppType.medium15, color = t.red) },
+                    onClick = { menuOpen = false; onDeleteFile() },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.menu_remove_list), style = AppType.medium15, color = t.text) },
+                    onClick = { menuOpen = false; onRemoveFromList() },
+                )
+            }
         }
     } else {
         body()

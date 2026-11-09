@@ -95,7 +95,7 @@ object CommandBuilder {
             DownloadType.VIDEO -> buildVideo(request, item)
             DownloadType.AUDIO -> buildAudio(request, item)
             DownloadType.IMAGE -> buildImage(request, isInstagramPostUrl(item.url))
-            DownloadType.GALLERY -> buildGallery(request, isInstagramPostUrl(item.url))
+            DownloadType.GALLERY -> buildGallery(request, item, isInstagramPostUrl(item.url))
         }
 
         return request
@@ -145,11 +145,37 @@ object CommandBuilder {
         request.addOption("-o", OUTPUT_TEMPLATE)
     }
 
-    private fun buildGallery(request: YTDLRequest, isInstagramPost: Boolean) {
+    private fun buildGallery(request: YTDLRequest, item: DownloadItemEntity, isInstagramPost: Boolean) {
         // playlists must be allowed, otherwise only the first image of a gallery is grabbed
         request.addOption("--yes-playlist")
+        // per-item selection from the gallery picker (empty = every entry)
+        playlistItemsSpec(item.selectedItems)?.let { request.addOption("--playlist-items", it) }
         if (isInstagramPost) addInstagramImageShimArgs(request)
         request.addOption("-o", GALLERY_OUTPUT_TEMPLATE)
+    }
+
+    /**
+     * Compresses sorted 1-based gallery positions into a yt-dlp --playlist-items spec
+     * ("1,3-5"). Returns null for an empty selection (= download everything) or when
+     * nothing survives filtering.
+     */
+    fun playlistItemsSpec(selected: List<Int>): String? {
+        val positions = selected.filter { it > 0 }.distinct().sorted()
+        if (positions.isEmpty()) return null
+        val parts = ArrayList<String>()
+        var start = positions.first()
+        var prev = start
+        for (p in positions.drop(1)) {
+            if (p == prev + 1) {
+                prev = p
+                continue
+            }
+            parts += if (start == prev) "$start" else "$start-$prev"
+            start = p
+            prev = p
+        }
+        parts += if (start == prev) "$start" else "$start-$prev"
+        return parts.joinToString(",")
     }
 
     /**

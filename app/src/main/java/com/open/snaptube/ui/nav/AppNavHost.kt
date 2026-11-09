@@ -23,6 +23,7 @@ import com.open.snaptube.ui.components.AppBottomBar
 import com.open.snaptube.ui.components.AppSnackbarHost
 import com.open.snaptube.ui.components.UiMessenger
 import com.open.snaptube.ui.downloads.DownloadsScreen
+import com.open.snaptube.ui.downloads.GalleryFilesScreen
 import com.open.snaptube.ui.home.HomeScreen
 import com.open.snaptube.ui.login.LoginActivity
 import com.open.snaptube.ui.login.LoginIntroScreen
@@ -79,6 +80,14 @@ fun AppNavHost() {
                     messenger = messenger,
                     onOpenHome = { nav.navigateTab(HomeRoute) },
                     onOpenLogin = { site -> nav.navigate(LoginRoute(site)) },
+                    onOpenGalleryFiles = { id -> nav.navigate(GalleryFilesRoute(id)) },
+                )
+            }
+            composable<GalleryFilesRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<GalleryFilesRoute>()
+                GalleryFilesScreen(
+                    downloadId = route.downloadId,
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable<SettingsRoute> {
