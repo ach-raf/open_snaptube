@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.open.snaptube.R
@@ -155,7 +154,7 @@ fun DownloadsScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 10.dp)
                         .fillMaxWidth()
                         .height(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Tokens.t.fill)
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -212,7 +211,7 @@ fun DownloadsScreen(
                         )
                         Panel {
                             active.forEachIndexed { i, item ->
-                                if (i > 0) PanelSep(inset = 106.dp)
+                                if (i > 0) PanelSep(inset = 108.dp)
                                 // key per row id: without it a removed row's SwipeToDismissBoxState
                                 // bleeds into the neighbor that inherits its composition slot
                                 key(item.id) {
@@ -237,7 +236,7 @@ fun DownloadsScreen(
                         SectionHead(dayLabel(label), count = items.size)
                         Panel {
                             items.forEachIndexed { i, item ->
-                                if (i > 0) PanelSep(inset = 106.dp)
+                                if (i > 0) PanelSep(inset = 108.dp)
                                 key(item.id) {
                                     SwipeToRemove(
                                         enabled = true,
@@ -434,7 +433,7 @@ private fun DownloadRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -546,7 +545,7 @@ private fun DownloadRow(
                     DownloadStatus.ERROR -> {
                         Text(
                             if (login) stringResource(R.string.needs_signin) else kindMessage(kind),
-                            style = AppType.body13.copy(lineHeight = 18.sp),
+                            style = AppType.body13,
                             color = if (login) t.importantText else t.danger,
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -573,7 +572,7 @@ private fun DownloadRow(
                 )
             }
             if (done) {
-                OIcon(R.drawable.ic_os_chevron, 15.dp, tint = t.fillHi)
+                OIcon(R.drawable.ic_os_chevron, 15.dp, tint = t.text3)
             }
         }
     }
@@ -635,25 +634,25 @@ private fun DownloadsEmpty(searching: Boolean) {
             Modifier
                 .size(72.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(t.fill),
+                .background(t.accentSoft),
             contentAlignment = Alignment.Center,
         ) {
             OIcon(
                 if (searching) R.drawable.ic_os_search else R.drawable.ic_os_download,
                 32.dp,
-                tint = t.text3,
+                tint = t.accentText,
             )
         }
         Text(
             if (searching) stringResource(R.string.no_results) else stringResource(R.string.downloads_empty_title),
-            style = AppType.sectionHead.copy(fontSize = 22.sp, letterSpacing = (-0.66).sp),
+            style = AppType.emptyTitle,
             color = t.text,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(top = 14.dp),
         )
         Text(
             if (searching) stringResource(R.string.no_results_body) else stringResource(R.string.downloads_empty_body_new),
-            style = AppType.medium15.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 21.sp),
+            style = AppType.body15,
             color = t.text2,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp),

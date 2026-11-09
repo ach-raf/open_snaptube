@@ -75,7 +75,22 @@ fun GalleryFilesScreen(
                     .padding(top = 120.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(R.string.gallery_files_empty), style = AppType.medium15, color = t.text2)
+                Box(
+                    Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(t.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OIcon(R.drawable.ic_os_photo, 32.dp, tint = t.accentText)
+                }
+                Text(
+                    stringResource(R.string.gallery_files_empty),
+                    style = AppType.body15,
+                    color = t.text2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
             }
         } else {
             LazyVerticalGrid(
