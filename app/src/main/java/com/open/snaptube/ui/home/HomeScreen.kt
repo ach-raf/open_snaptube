@@ -1061,9 +1061,14 @@ private fun EntryTile(entry: LinkEntry, selected: Boolean, onToggle: () -> Unit,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            // placeholder until hydration fills the tile (Instagram carousels hydrate in place)
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                OIcon(R.drawable.ic_os_photo, 20.dp, tint = t.text3)
+            // placeholder until hydration fills the tile (Instagram carousels hydrate in
+            // place): a deliberate big position number, not an empty-looking grey box
+            Box(Modifier.fillMaxSize().background(t.fill), contentAlignment = Alignment.Center) {
+                Text(
+                    entry.index.toString(),
+                    style = AppType.semibold16,
+                    color = t.text2,
+                )
             }
         }
         if (!selected) {

@@ -185,6 +185,9 @@
     <string name="gallery_files_title">Files</string>
     <string name="gallery_files_empty">No files found for this download.</string>
     <string name="gallery_files_hint">Tap to open · hold to share</string>
+    <string name="file_missing_toast">That file is gone — it may have been deleted from your device.</string>
+    <string name="cannot_open_toast">No app on this device can open this file.</string>
+    <string name="cannot_share_toast">Couldn’t share this file.</string>
     <string name="failed_title">Download failed</string>
     <string name="clear_short">Clear</string>
     <string name="search">Search</string>

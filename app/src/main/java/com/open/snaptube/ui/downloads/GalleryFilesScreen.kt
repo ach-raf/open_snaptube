@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -88,6 +89,7 @@ fun GalleryFilesScreen(
                     FileTile(
                         path = path,
                         position = index + 1,
+                        fileMeta = remember(path) { viewModel.fileMeta(path) },
                         onOpen = { item?.let { viewModel.openFile(it, path) } },
                         onShare = { item?.let { viewModel.shareFile(it, path) } },
                     )
@@ -110,13 +112,25 @@ fun GalleryFilesScreen(
     }
 }
 
-/** One published file: Coil renders content:// uris and file paths alike. Tap = open, hold = share. */
+/**
+ * One published file tile. Images render via Coil (photo glyph behind, so a broken/missing
+ * file never shows as a bare grey box); videos can't be decoded by Coil here, so they get an
+ * explicit play chip + file-name strip instead of a mystery dark tile. Tap = open, hold = share.
+ */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun FileTile(path: String, position: Int, onOpen: () -> Unit, onShare: () -> Unit) {
+private fun FileTile(
+    path: String,
+    position: Int,
+    fileMeta: Pair<String?, String?>,
+    onOpen: () -> Unit,
+    onShare: () -> Unit,
+) {
     val t = Tokens.t
-    // Coil has no video decoder here — videos would render as a dark tile; mark them instead
-    val isVideo = VIDEO_EXT_REGEX.containsMatchIn(path.substringBeforeLast('?'))
+    val (displayName, mime) = fileMeta
+    // content:// uris carry no extension — decide video/image from mime, then the name
+    val isVideo = mime?.startsWith("video") == true ||
+        VIDEO_EXT_REGEX.containsMatchIn(displayName ?: path.substringBeforeLast('?'))
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -125,20 +139,27 @@ private fun FileTile(path: String, position: Int, onOpen: () -> Unit, onShare: (
             .background(t.fill)
             .combinedClickable(onClick = onOpen, onLongClick = onShare),
     ) {
-        AsyncImage(
-            model = ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
-                .data(path)
-                .crossfade(true)
-                .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (isVideo) {
+        if (!isVideo) {
+            OIcon(
+                R.drawable.ic_os_photo,
+                22.dp,
+                tint = t.text3,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            AsyncImage(
+                model = ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
+                    .data(path)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(t.scrim),
                     contentAlignment = Alignment.Center,
@@ -146,6 +167,18 @@ private fun FileTile(path: String, position: Int, onOpen: () -> Unit, onShare: (
                     OIcon(R.drawable.ic_os_play, 16.dp, tint = androidx.compose.ui.graphics.Color.White)
                 }
             }
+            Text(
+                displayName ?: "",
+                style = AppType.footnote12,
+                color = androidx.compose.ui.graphics.Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(t.scrim)
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            )
         }
         Text(
             position.toString(),
@@ -161,4 +194,4 @@ private fun FileTile(path: String, position: Int, onOpen: () -> Unit, onShare: (
     }
 }
 
-private val VIDEO_EXT_REGEX = Regex("""\.(mp4|mkv|webm|mov|m4v|avi)([?#].*)?$""", RegexOption.IGNORE_CASE)
+private val VIDEO_EXT_REGEX = Regex("""\.(mp4|mkv|webm|mov|m4v|avi|3gp)([?#].*)?$""", RegexOption.IGNORE_CASE)
