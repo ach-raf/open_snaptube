@@ -42,7 +42,7 @@ object LinkMetaParser {
             title = o.optString("title").ifBlank { o.optString("id", "Untitled") },
             uploader = o.optString("uploader").ifBlank { o.optString("channel") }.ifBlank { null },
             thumbnail = o.optString("thumbnail").ifBlank { null }
-                ?: entries?.optJSONObject(0)?.optString("thumbnail")?.ifBlank { null },
+                ?: entries?.optJSONObject(0)?.let { entryThumbnail(it) },
             durationSec = if (o.has("duration") && !o.isNull("duration")) o.optLong("duration") else null,
             site = o.optString("extractor_key").ifBlank { null },
             isGallery = isPlaylist && (entries?.length() ?: 0) > 1,
@@ -52,6 +52,15 @@ object LinkMetaParser {
             entries = parseEntries(entries),
         )
     }
+
+    /** Flat "thumbnail" key first, else the first url of the "thumbnails" array. */
+    private fun entryThumbnail(e: JSONObject): String? =
+        e.optString("thumbnail").ifBlank { null }
+            ?: e.optJSONArray("thumbnails")?.let { arr ->
+                (0 until arr.length()).firstNotNullOfOrNull { k ->
+                    arr.optJSONObject(k)?.optString("url")?.ifBlank { null }
+                }
+            }
 
     /**
      * Maps playlist entries to preview tiles. Instagram carousel image entries come back as JSON
@@ -68,13 +77,7 @@ object LinkMetaParser {
                 list.add(LinkEntry(index = i + 1, title = null, thumbnail = null))
                 continue
             }
-            // flat-playlist entries sometimes expose thumbnails only in the thumbnails array
-            val thumb = e.optString("thumbnail").ifBlank { null }
-                ?: e.optJSONArray("thumbnails")?.let { arr ->
-                    (0 until arr.length()).firstNotNullOfOrNull { k ->
-                        arr.optJSONObject(k)?.optString("url")?.ifBlank { null }
-                    }
-                }
+            val thumb = entryThumbnail(e)
             val title = e.optString("title").ifBlank { null }
             list.add(LinkEntry(index = i + 1, title = title, thumbnail = thumb))
         }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -34,6 +35,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.open.snaptube.R
 import com.open.snaptube.data.local.DownloadItemEntity
+import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.TopBar
 import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
@@ -113,6 +115,8 @@ fun GalleryFilesScreen(
 @Composable
 private fun FileTile(path: String, position: Int, onOpen: () -> Unit, onShare: () -> Unit) {
     val t = Tokens.t
+    // Coil has no video decoder here — videos would render as a dark tile; mark them instead
+    val isVideo = VIDEO_EXT_REGEX.containsMatchIn(path.substringBeforeLast('?'))
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -130,6 +134,19 @@ private fun FileTile(path: String, position: Int, onOpen: () -> Unit, onShare: (
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
+        if (isVideo) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(t.scrim),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OIcon(R.drawable.ic_os_play, 16.dp, tint = androidx.compose.ui.graphics.Color.White)
+                }
+            }
+        }
         Text(
             position.toString(),
             style = AppType.semibold12,
@@ -143,3 +160,5 @@ private fun FileTile(path: String, position: Int, onOpen: () -> Unit, onShare: (
         )
     }
 }
+
+private val VIDEO_EXT_REGEX = Regex("""\.(mp4|mkv|webm|mov|m4v|avi)([?#].*)?$""", RegexOption.IGNORE_CASE)
