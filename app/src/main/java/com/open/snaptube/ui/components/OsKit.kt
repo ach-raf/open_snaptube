@@ -165,7 +165,9 @@ fun Panel(modifier: Modifier = Modifier, groupMargin: Dp = 16.dp, content: @Comp
     )
 }
 
-/** 0.5dp separator, inset to start after the artwork (list rule kept from the Apple school). */
+/** 0.5dp separator, inset to start after the artwork (list rule kept from the Apple school).
+ *  In-card lines run at SOFT strength (half the light hairline) — full hairline is for real
+ *  surface edges (bars, card borders), not for lines inside a card. */
 @Composable
 fun PanelSep(inset: Dp = 16.dp) {
     val t = Tokens.t
@@ -174,17 +176,18 @@ fun PanelSep(inset: Dp = 16.dp) {
             .padding(start = inset)
             .fillMaxWidth()
             .height(0.5.dp)
-            .background(t.hairline),
+            .background(if (t.isDark) t.hairline else t.hairline.copy(alpha = 0.55f)),
     ) {}
 }
 
-/** Uppercase-feel 13sp medium header above a panel group. */
+/** 13sp medium group header above a panel group. Slight tracking for label legibility;
+ *  x = 32dp = 16dp page margin + 16dp card inset — it aligns with the text inside rows. */
 @Composable
 fun PanelHead(text: String) {
     val t = Tokens.t
     Text(
         text,
-        style = AppType.medium13.copy(letterSpacing = 0.sp),
+        style = AppType.medium13.copy(letterSpacing = 0.2.sp),
         color = t.text2,
         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 7.dp),
     )
@@ -202,14 +205,15 @@ fun PanelFoot(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Large title page header (34sp bold) with optional trailing control. */
+/** Large title page header (34sp bold) with optional trailing control. x = the 16dp page
+ *  margin — titles, section heads, cards and fields all share ONE vertical grid line. */
 @Composable
 fun LargeTitle(text: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
     val t = Tokens.t
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 2.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -237,7 +241,7 @@ fun SectionHead(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 9.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = AppType.sectionHead, color = t.text, modifier = Modifier.weight(1f))
@@ -759,7 +763,7 @@ fun AppBottomBar(
                     ) {
                         Text(
                             if (downloadsBadge > 99) "99+" else downloadsBadge.toString(),
-                            style = AppType.semibold12.copy(fontSize = 12.sp),
+                            style = AppType.semibold12,
                             color = Color.White,
                         )
                     }
