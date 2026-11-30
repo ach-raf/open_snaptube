@@ -39,6 +39,8 @@ data class SettingsUiState(
     val updating: Boolean = false,
     val autoUpdate: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
+    /** stored yt-dlp version (written by `--version` refresh and engine updates) */
+    val ytdlpVersion: String = "",
 )
 
 class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
@@ -79,7 +81,8 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val settings = container.settingsStore.current()
-            _state.update { it.copy(settings = settings) }
+            val version = RuntimeManager.version(app).orEmpty()
+            _state.update { it.copy(settings = settings, ytdlpVersion = version) }
         }
         viewModelScope.launch {
             container.settingsStore.autoUpdate.collect { enabled ->
@@ -101,6 +104,14 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
         container.settingsStore.setThemeMode(mode)
     }
 
+    /** Persists the sanitized folder and refreshes the row from the single stored value. */
+    fun setDownloadFolder(raw: String) = viewModelScope.launch(Dispatchers.IO) {
+        container.settingsStore.setDownloadFolder(raw)
+        val settings = container.settingsStore.current()
+        _state.update { it.copy(settings = settings) }
+        android.util.Log.i(TAG, "download folder updated to '${settings.downloadFolder}'")
+    }
+
     /** "Check for updates now" — same engine-update path as before; result surfaces as a message. */
     fun checkForUpdates() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -109,9 +120,11 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
                 val result = RuntimeManager.updateYTDL(app)
                 container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
                 RuntimeManager.refreshStoredVersion(app)
+                val version = RuntimeManager.version(app).orEmpty()
                 _state.update {
                     it.copy(
                         updating = false,
+                        ytdlpVersion = version,
                         updateOutcome = when (result) {
                             UpdateStatus.ALREADY_UP_TO_DATE -> EngineUpdateOutcome.UP_TO_DATE
                             UpdateStatus.DONE -> EngineUpdateOutcome.UPDATED

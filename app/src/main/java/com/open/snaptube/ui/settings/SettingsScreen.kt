@@ -30,15 +30,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.open.snaptube.R
-import com.open.snaptube.download.MediaStorePublisher
+import com.open.snaptube.data.prefs.SettingsStore
 import com.open.snaptube.ui.components.PanelFoot
 import com.open.snaptube.ui.components.Panel
 import com.open.snaptube.ui.components.PanelHead
 import com.open.snaptube.ui.components.ConfirmDialog
+import com.open.snaptube.ui.components.TextFieldDialog
 import com.open.snaptube.ui.components.TopBar
 import com.open.snaptube.ui.components.Pill
 import com.open.snaptube.ui.components.PanelSep
@@ -69,6 +71,8 @@ fun SettingsScreen(
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmSignOut by remember { mutableStateOf<AccountUi?>(null) }
+    var editFolder by remember { mutableStateOf(false) }
+    var folderDraft by remember { mutableStateOf("") }
 
     // plain pushed page: the shared message host needs less clearance here than on the tabs
     LaunchedEffect(Unit) { messenger.bottomOffset = 40.dp }
@@ -128,9 +132,17 @@ fun SettingsScreen(
                 // ---- download engine ----
                 PanelHead(stringResource(R.string.settings_engine_header))
                 Panel {
+                    val savedFolder =
+                        state.settings?.downloadFolder ?: SettingsStore.DEFAULT_DOWNLOAD_FOLDER
+                    // label keeps its intrinsic width; the WEIGHT sits on the value so a long
+                    // folder ellipsizes instead of crushing "Saved to" into 3 wrapped rows
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .clickable {
+                                folderDraft = savedFolder
+                                editFolder = true
+                            }
                             .padding(horizontal = 16.dp, vertical = 15.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -140,13 +152,15 @@ fun SettingsScreen(
                             stringResource(R.string.settings_saved_to),
                             style = AppType.body17,
                             color = Tokens.t.text,
-                            modifier = Modifier.weight(1f),
                         )
                         Text(
-                            "Downloads/" + MediaStorePublisher.FOLDER,
+                            stringResource(R.string.saved_to_value, savedFolder),
                             style = AppType.body17,
                             color = Tokens.t.text2,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     PanelSep(inset = 57.dp)
@@ -191,6 +205,30 @@ fun SettingsScreen(
                         } else {
                             OIcon(R.drawable.ic_os_chevron, 15.dp, tint = Tokens.t.text3)
                         }
+                    }
+                    PanelSep(inset = 57.dp)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        IconTile(Tokens.t.gray, R.drawable.ic_os_note)
+                        Text(
+                            stringResource(R.string.settings_engine_version),
+                            style = AppType.body17,
+                            color = Tokens.t.text,
+                        )
+                        Text(
+                            state.ytdlpVersion.ifBlank { "…" },
+                            style = AppType.body17,
+                            color = Tokens.t.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
                 PanelFoot(stringResource(R.string.engine_bundled_footer))
@@ -310,6 +348,28 @@ fun SettingsScreen(
                 confirmSignOut = null
             },
             onDismiss = { confirmSignOut = null },
+        )
+    }
+
+    if (editFolder) {
+        val sanitized = SettingsStore.sanitizeDownloadFolder(folderDraft)
+        TextFieldDialog(
+            title = stringResource(R.string.settings_saved_to),
+            value = folderDraft,
+            onValueChange = { folderDraft = it },
+            valid = sanitized.isNotEmpty(),
+            confirmLabel = stringResource(R.string.save),
+            onConfirm = {
+                viewModel.setDownloadFolder(folderDraft)
+                editFolder = false
+            },
+            onDismiss = { editFolder = false },
+            placeholder = stringResource(R.string.saved_to_placeholder),
+            hint = if (sanitized.isEmpty()) {
+                stringResource(R.string.saved_to_invalid)
+            } else {
+                stringResource(R.string.saved_to_resolved, "Downloads/" + sanitized)
+            },
         )
     }
 }

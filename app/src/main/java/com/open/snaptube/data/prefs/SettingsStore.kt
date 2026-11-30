@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.map
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 data class DownloadSettings(
-    /** absolute directory downloads are written to */
-    val downloadPath: String,
+    /** folder under the public Downloads dir files are published to (may contain / subfolders) */
+    val downloadFolder: String,
     /** best|1080|720|480 */
     val videoQuality: String,
     /** m4a|mp3|opus */
@@ -26,7 +26,7 @@ data class DownloadSettings(
 
 class SettingsStore(private val context: Context) {
     private object Keys {
-        val DOWNLOAD_PATH = stringPreferencesKey("download_path")
+        val DOWNLOAD_FOLDER = stringPreferencesKey("download_folder")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
         val AUDIO_FORMAT = stringPreferencesKey("audio_format")
         val AUDIO_BITRATE = stringPreferencesKey("audio_bitrate")
@@ -36,7 +36,24 @@ class SettingsStore(private val context: Context) {
     }
 
     companion object {
-        const val DEFAULT_DOWNLOAD_PATH = "/storage/emulated/0/Download/OpenSnaptube"
+        const val DEFAULT_DOWNLOAD_FOLDER = "OpenSnaptube"
+
+        /** Characters allowed in a download folder segment (plus the / separator). */
+        private val FOLDER_ALLOWED = Regex("[^A-Za-z0-9 _.()&+-]")
+
+        /**
+         * Single source of truth for user-typed download folders. Normalizes to a relative
+         * path under Downloads: trims, strips illegal filename characters, drops empty and
+         * "." / ".." segments (path traversal), collapses separators. Returns "" when nothing
+         * valid remains — callers treat that as invalid input, never publish to it.
+         */
+        fun sanitizeDownloadFolder(raw: String): String =
+            raw.split('/', '\\')
+                .map { seg -> FOLDER_ALLOWED.replace(seg.trim(), "") }
+                .filter { it.isNotEmpty() && it != "." && it != ".." }
+                .joinToString("/")
+                .take(120)
+
         const val DEFAULT_VIDEO_QUALITY = "best"
         const val DEFAULT_AUDIO_FORMAT = "m4a"
         const val DEFAULT_AUDIO_BITRATE = "best"
@@ -44,7 +61,7 @@ class SettingsStore(private val context: Context) {
 
     val settings: Flow<DownloadSettings> = context.settingsDataStore.data.map { p ->
         DownloadSettings(
-            downloadPath = p[Keys.DOWNLOAD_PATH] ?: DEFAULT_DOWNLOAD_PATH,
+            downloadFolder = p[Keys.DOWNLOAD_FOLDER] ?: DEFAULT_DOWNLOAD_FOLDER,
             videoQuality = p[Keys.VIDEO_QUALITY] ?: DEFAULT_VIDEO_QUALITY,
             audioFormat = p[Keys.AUDIO_FORMAT] ?: DEFAULT_AUDIO_FORMAT,
             audioBitrate = p[Keys.AUDIO_BITRATE] ?: DEFAULT_AUDIO_BITRATE,
@@ -53,8 +70,11 @@ class SettingsStore(private val context: Context) {
 
     suspend fun current(): DownloadSettings = settings.first()
 
-    suspend fun setDownloadPath(path: String) {
-        context.settingsDataStore.edit { it[Keys.DOWNLOAD_PATH] = path }
+    /** Stores the folder sanitized — every reader can trust it to be a valid relative path. */
+    suspend fun setDownloadFolder(raw: String) {
+        val folder = sanitizeDownloadFolder(raw).ifBlank { DEFAULT_DOWNLOAD_FOLDER }
+        context.settingsDataStore.edit { it[Keys.DOWNLOAD_FOLDER] = folder }
+        android.util.Log.i("SettingsStore", "download folder set to '$folder'")
     }
 
     suspend fun setVideoQuality(quality: String) {
