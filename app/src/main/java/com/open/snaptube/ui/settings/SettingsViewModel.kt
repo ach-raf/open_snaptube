@@ -37,7 +37,6 @@ data class SettingsUiState(
     val engineReady: Boolean = RuntimeManager.initialized,
     val updateOutcome: EngineUpdateOutcome? = null,
     val updating: Boolean = false,
-    val autoUpdate: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     /** stored yt-dlp version (written by `--version` refresh and engine updates) */
     val ytdlpVersion: String = "",
@@ -85,19 +84,10 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
             _state.update { it.copy(settings = settings, ytdlpVersion = version) }
         }
         viewModelScope.launch {
-            container.settingsStore.autoUpdate.collect { enabled ->
-                _state.update { it.copy(autoUpdate = enabled) }
-            }
-        }
-        viewModelScope.launch {
             container.settingsStore.themeMode.collect { mode ->
                 _state.update { it.copy(themeMode = mode) }
             }
         }
-    }
-
-    fun setAutoUpdate(enabled: Boolean) = viewModelScope.launch(Dispatchers.IO) {
-        container.settingsStore.setAutoUpdate(enabled)
     }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch(Dispatchers.IO) {
@@ -118,7 +108,6 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
             _state.update { it.copy(updating = true, updateOutcome = null) }
             try {
                 val result = RuntimeManager.updateYTDL(app)
-                container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
                 RuntimeManager.refreshStoredVersion(app)
                 val version = RuntimeManager.version(app).orEmpty()
                 _state.update {
@@ -135,7 +124,6 @@ class SettingsViewModel(private val app: OpensnaptubeApp) : ViewModel() {
                 android.util.Log.i(TAG, "engine update check done: $result")
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "yt-dlp update failed", e)
-                container.settingsStore.setLastUpdateCheck(System.currentTimeMillis())
                 _state.update { it.copy(updating = false, updateOutcome = EngineUpdateOutcome.FAILED) }
             }
         }

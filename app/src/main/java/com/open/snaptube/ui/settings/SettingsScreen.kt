@@ -45,7 +45,6 @@ import com.open.snaptube.ui.components.TopBar
 import com.open.snaptube.ui.components.Pill
 import com.open.snaptube.ui.components.PanelSep
 import com.open.snaptube.ui.components.Segmented
-import com.open.snaptube.ui.components.Toggle
 import com.open.snaptube.ui.components.IconTile
 import com.open.snaptube.ui.components.OIcon
 import com.open.snaptube.ui.components.ProgressRing
@@ -57,8 +56,9 @@ import com.open.snaptube.ui.theme.Tokens
 
 /**
  * Settings (v5 mockup, iOS Settings pattern): pushed full-screen page with a back button.
- * Appearance segment, engine rows (Saved to / Auto-update switch / Check now) and the
+ * Appearance segment, engine rows (Saved to / Check now / yt-dlp version) and the
  * Accounts group driven by the saved cookies — Remove is confirm-gated.
+ * Engine updates are strictly manual — nothing here touches the network on its own.
  */
 @Composable
 fun SettingsScreen(
@@ -161,27 +161,6 @@ fun SettingsScreen(
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.End,
                             modifier = Modifier.weight(1f),
-                        )
-                    }
-                    PanelSep(inset = 57.dp)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        IconTile(Tokens.t.green, R.drawable.ic_os_retry)
-                        Text(
-                            stringResource(R.string.settings_auto_update),
-                            style = AppType.body17,
-                            color = Tokens.t.text,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Toggle(
-                            checked = state.autoUpdate,
-                            onCheckedChange = viewModel::setAutoUpdate,
-                            contentLabel = stringResource(R.string.settings_auto_update),
                         )
                     }
                     PanelSep(inset = 57.dp)
