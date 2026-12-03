@@ -1,0 +1,127 @@
+name: Release
+
+# Publish by pushing a version tag:  git tag v0.2.0 && git push origin v0.2.0
+# The tag must match versionName in app/build.gradle.kts.
+# Requires repository secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # git-cliff needs history
+
+      - name: Check tag matches versionName
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          tag="${tag%%-*}"
+          gradle_ver="$(grep -E '^\s*versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          echo "tag=${tag} versionName=${gradle_ver}"
+          if [ "$tag" != "$gradle_ver" ]; then
+            echo "::error::Tag ${tag} does not match app/build.gradle.kts versionName (${gradle_ver})"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - name: Unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Configure release signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for var in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Missing required signing secret: ${var}"
+              exit 1
+            fi
+          done
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore/opensnaptube-release.jks
+          printf 'storeFile=keystore/opensnaptube-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore/keystore.properties
+
+      - name: Build signed release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Package APK and checksums
+        shell: bash
+        run: |
+          mkdir -p dist
+          ver="${GITHUB_REF_NAME#v}"
+          src="app/build/outputs/apk/release/app-release.apk"
+          out="open-snaptube-${ver}-release.apk"
+          test -f "$src"
+          cp "$src" "dist/${out}"
+          (cd dist && sha256sum "${out}" > "${out}.sha256")
+          ls -lh dist/
+
+      - name: Resolve notes range from existing releases
+        id: notesrange
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_TAG: ${{ github.ref_name }}
+        run: |
+          # Releases, not git tags, are the source of truth for the notes range.
+          # If a release was deleted while its tag survived, that tag is skipped
+          # and its commits roll forward into the next release's notes instead
+          # of being lost between tags.
+          args="--latest --strip header"
+          while read -r tag; do
+            [ -n "$tag" ] || continue
+            [ "$tag" = "$NEW_TAG" ] && continue
+            if git rev-parse -q --verify "refs/tags/${tag}^{commit}" >/dev/null; then
+              # git-cliff takes the range as a POSITIONAL argument (no --range flag).
+              args="--strip header ${tag}..${NEW_TAG}"
+              echo "Notes span ${tag}..${NEW_TAG} (newest surviving release)"
+              break
+            fi
+          done < <(gh release list --limit 50 --exclude-drafts --json tagName --jq '.[].tagName' 2>/dev/null || true)
+          echo "args=${args}" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes from commits
+        id: cliff
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: ${{ steps.notesrange.outputs.args }}
+        env:
+          OUTPUT: RELEASE_NOTES.md
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "${{ github.ref_name }}" in *-*) flags="--prerelease";; esac
+          gh release create "${{ github.ref_name }}" \
+            --title "OpenSnaptube ${{ github.ref_name }}" \
+            --notes-file RELEASE_NOTES.md $flags \
+            dist/*.apk \
+            dist/*.sha256
