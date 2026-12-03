@@ -190,9 +190,11 @@ class DownloadWorker(
             }
 
             val published = withContext(Dispatchers.IO) {
+                val userFolder = container.settingsStore.current().downloadFolder
                 produced.map { f ->
                     val sub = f.relativeTo(staging).parent        // gallery subfolder, null for single files
-                    MediaStorePublisher.publish(applicationContext, f, sub)
+                    val folder = listOfNotNull(userFolder, sub).joinToString("/")
+                    MediaStorePublisher.publish(applicationContext, f, folder)
                 }
             }
 

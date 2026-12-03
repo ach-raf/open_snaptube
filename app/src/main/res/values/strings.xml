@@ -60,6 +60,12 @@
 
     <string name="section_download">Download</string>
     <string name="settings_saved_to">Saved to</string>
+    <string name="saved_to_value">Downloads/%1$s</string>
+    <string name="saved_to_placeholder">Folder name</string>
+    <string name="saved_to_resolved">Files land in %1$s</string>
+    <string name="saved_to_invalid">Enter a folder name</string>
+    <string name="save">Save</string>
+    <string name="settings_engine_version">yt-dlp version</string>
     <string name="err_login_required">This needs a login — sign in to the site and it retries automatically.</string>
     <string name="err_unavailable">This content is unavailable (private, removed, or region-locked).</string>
     <string name="err_unsupported">This link isn’t supported.</string>
@@ -121,7 +127,6 @@
     <string name="ytdlp_version">yt-dlp version: %1$s</string>
     <string name="update_ytdlp">Update yt-dlp</string>
     <string name="ytdlp_version_bundled">bundled</string>
-    <string name="settings_auto_update">Auto-update yt-dlp</string>
     <string name="settings_last_checked">Last checked: %1$s</string>
     <string name="settings_last_checked_never">never</string>
 

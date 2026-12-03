@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +45,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.CornerRadius as GeoCornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -52,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -698,6 +703,108 @@ fun ConfirmDialog(
                             confirmLabel,
                             style = AppType.alertButtonBold,
                             color = if (destructive) t.red else t.accentText,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * ConfirmDialog with a single text field — same chrome (raised card, hairline-split 44dp
+ * button row). [onConfirm] is only reachable while [valid]; the footer line is a live
+ * hint (e.g. the resolved target path).
+ */
+@Composable
+fun TextFieldDialog(
+    title: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    valid: Boolean,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    hint: String? = null,
+    placeholder: String = "",
+) {
+    val t = Tokens.t
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 320.dp)
+                .raised(MaterialTheme.shapes.large, level = 2),
+        ) {
+            Column {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 19.dp)) {
+                    Text(title, style = AppType.alertTitle, color = t.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(t.fill)
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                    ) {
+                        BasicTextField(
+                            value = value,
+                            onValueChange = onValueChange,
+                            singleLine = true,
+                            textStyle = AppType.body17.copy(color = t.text),
+                            cursorBrush = SolidColor(t.accent),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm() }),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (value.isEmpty()) {
+                            Text(placeholder, style = AppType.body17, color = t.text3, maxLines = 1)
+                        }
+                    }
+                    if (hint != null) {
+                        Text(
+                            hint,
+                            style = AppType.footnote12,
+                            color = t.text3,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(0.5.dp).background(t.hairline)) {}
+                Row(Modifier.fillMaxWidth().height(44.dp)) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.cancel), style = AppType.alertButton, color = t.accentText)
+                    }
+                    Box(
+                        Modifier
+                            .width(0.5.dp)
+                            .fillMaxSize()
+                            .background(t.hairline),
+                    ) {}
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clickable(enabled = valid, onClick = onConfirm),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            confirmLabel,
+                            style = AppType.alertButtonBold,
+                            color = if (valid) t.accentText else t.text3,
                         )
                     }
                 }
