@@ -57,19 +57,13 @@ import com.open.snaptube.ui.theme.AppType
 import com.open.snaptube.ui.theme.Tokens
 
 /**
- * Sign-in intro (v5 mockup, iOS onboarding pattern): three feature rows, a site pick list
- * (Instagram / YouTube presets + a free-form custom-site field), then the WebView login
- * (LoginActivity) does the actual capture. Pushed full-screen; no bottom sheets (standing
- * user rule).
+ * Full-screen sign-in intro: three feature rows, a site pick list (Instagram / YouTube presets
+ * plus a free-form custom-site field), launching [LoginActivity] to capture cookies.
  *
- * UX rules encoded here (2026-11-08 fixes):
- *  - The custom-site FIELD is the single source of truth. The checkmark is derived from the
- *    field content — typing any custom domain instantly un-checks the presets. (The old
- *    sticky `selectedKey` kept Instagram/YouTube checked while typing, so the check lied
- *    about what would open.)
- *  - The content column pads for the IME (ime insets union nav bar) and auto-scrolls to the
- *    custom-site field on focus. The field used to sit under the keyboard with no way to
- *    know the column even scrolled.
+ * - The custom-site field is the single source of truth; the preset checkmark derives from
+ *   the field content so typing a custom domain immediately un-checks presets.
+ * - Content column pads for IME + nav bar insets and auto-scrolls the custom-site field into
+ *   view on focus.
  */
 @Composable
 fun LoginIntroScreen(

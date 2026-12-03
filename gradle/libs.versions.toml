@@ -1,6 +1,4 @@
 # Single source of truth for every dependency version.
-# Versions were checked against Google Maven / Maven Central on 2026-10-17.
-# Do NOT add a library with a guessed version: look it up first (see AGENTS.md).
 [versions]
 agp = "9.4.1"
 kotlin = "2.4.21"

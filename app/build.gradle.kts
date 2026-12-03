@@ -138,16 +138,6 @@ dependencies {
     // engine package extraction + yt-dlp updater store their state in default shared prefs
     implementation("androidx.preference:preference-ktx:1.2.1")
 
-    // Optional features — uncomment what the app needs (versions already in libs.versions.toml).
-    // See references/patterns.md of the android-app-scaffold skill for the code that goes with each.
-    // implementation(libs.androidx.camera.core)
-    // implementation(libs.androidx.camera.camera2)
-    // implementation(libs.androidx.camera.lifecycle)
-    // implementation(libs.androidx.camera.view)
-    // implementation(libs.androidx.exifinterface)
-    // implementation(libs.play.services.location)
-    // implementation(libs.kotlinx.coroutines.play.services)
-    // implementation(libs.maplibre.android)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp) // Coil 3 needs a network fetcher artifact
     implementation(libs.androidx.core.splashscreen)

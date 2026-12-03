@@ -17,29 +17,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The ONLY place colours are defined. Screens never use raw hex.
+ * Central colour palette definitions — screens reference [Tokens] rather than raw hex values.
  *
- * Design = "Daylight & Basalt" (2026-11-09 redesign, user-approved:
- * design-mockups/redesign-2026-11-09/). Supersedes "Daylight & The Deep" (2026-11-08):
- * the teal water column retires entirely, and with it the camel accent — nothing teal,
- * nothing violet returns.
- *
- *  LIGHT "Daylight" — the approved neutrals stand: crisp flint canvas #F2F3F4 (zero
- *      yellow cast), white raised cards, COFFEE-BLUE ink #222D37 and slate tiers,
- *      blue-silver hairlines, molten-lava #6F1A07 danger. One change: COFFEE BLUE
- *      #2589D8 takes the interaction role camel held — fills, switches, links
- *      (#1668A8 text grade), a 16% wash for selected chips.
- *  DARK "Basalt" — new from the canvas up: graphite stone #101418; raised cards step
- *      UP the stone #171C21 → #1E242A → #262D34; wells sink BELOW the canvas (#0B0F12
- *      trough, #0A0D10 abyss for toasts/snackbars); the #333B42 hairline carries every
- *      dark edge (see Depth.kt). Same coffee blue on the quiet interactions; pressed
- *      walks deeper (#1B6FAF); bright #66ACE2 carries accent text/strokes.
- *  BOTH — TANGERINE #E0752B is THE important-actions hue (primary CTA, log in /
- *      retry): one loud fill per screen, every other control stays quiet coffee blue.
- *
- * Rules that survive the retheme: NO gradients, NO violet, NO glow, exactly ONE
- * accent-filled control per screen, text tiers >= 4.5:1 on their worst surface
- * (machine-verified — design-mockups/_tools/contrast_check_basalt.py).
+ *  LIGHT ("Daylight") — flint canvas #F2F3F4, white raised cards, coffee-blue ink #222D37,
+ *      slate text tiers, blue-silver hairlines, #6F1A07 danger, #2589D8 interaction accent.
+ *  DARK ("Basalt") — graphite canvas #101418, stepped cards (#171C21 → #1E242A → #262D34),
+ *      sunk wells (#0B0F12 trough, #0A0D10 abyss), #333B42 hairlines, #66ACE2 accent text.
+ *  BOTH — tangerine #E0752B reserved for primary actions; one filled CTA per screen, no
+ *      gradients, text contrast >= 4.5:1 across all surfaces.
  */
 
 /** User-selectable theme mode; LIGHT is the default for new installs. */
