@@ -11,7 +11,7 @@ A lean Android media downloader powered by on-device **yt-dlp**. Paste or share 
 <table>
 <tr>
 <td width="25%" align="center"><img src="screenshots/home-preview.png" alt="Home screen showing a YouTube 4K link preview, format picker, and Download button"><br><b>Link preview</b><br>Paste or share a URL, inspect metadata, pick format &amp; quality.</td>
-<td width="25%" align="center"><img src="screenshots/downloads-dark.png" alt="Downloads screen in dark theme with search, type filters, queue, and gallery browse chip"><br><b>Downloads (Dark)</b><br>Search, filter by type, retry failures, browse multi-file galleries.</td>
+<td width="25%" align="center"><img src="screenshots/downloads-dark.png" alt="Downloads screen in dark theme with live progress, search, type filters, and retry"><br><b>Downloads (Dark)</b><br>Live progress, search, type filters, and one-tap retry.</td>
 <td width="25%" align="center"><img src="screenshots/downloads-light.png" alt="Downloads screen in light theme"><br><b>Downloads (Light)</b><br>Light, Dark, and System appearance modes.</td>
 <td width="25%" align="center"><img src="screenshots/login.png" alt="In-app site login screen for Instagram, YouTube, or any custom site"><br><b>Site login</b><br>In-app login captures cookies locally for private posts.</td>
 </tr>
